@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from './CartProvider';
+import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
 
 const PLACEHOLDER_IMAGE = '/images/products/placeholder-lavender.svg';
 
@@ -126,6 +127,7 @@ export default function Cart() {
               <span className="font-serif text-2xl">{formatPrice(totalAmount)}</span>
             </div>
             <p className="text-xs text-ink-3">Shipping is chosen at checkout. Pickup at the farm is free.</p>
+            <ShippingHoldNotice className="text-xs" />
             <Link href="/shop/checkout" onClick={closeCart} className="btn btn-primary w-full">
               Checkout
             </Link>

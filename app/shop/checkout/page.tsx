@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCart } from '@/components/shop/CartProvider';
 import OrderSummary from '@/components/shop/OrderSummary';
 import Link from 'next/link';
+import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
 
 // Minimal Square Web Payments SDK surface used in this file.
 // (Full typings aren't exported from 'square' for the Web Payments SDK.)
@@ -611,6 +612,7 @@ export default function CheckoutPage() {
                     <div className="text-sm font-semibold">${(1995 / 100).toFixed(2)}</div>
                   </label>
                 </div>
+                {fulfillmentMethod === 'shipping' && <ShippingHoldNotice className="mt-4" />}
               </div>
 
               {/* Shipping address (conditional) */}

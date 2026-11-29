@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { Section, SectionHeader } from '@/components/site/Section';
 import CiderCard from '@/components/site/CiderCard';
 import AddToCart from '@/components/site/AddToCart';
+import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
 import VinoShipperLoader from '@/components/site/VinoShipperLoader';
 import { getSiteConfig } from '@/lib/site-config';
 import { getCider, getAllProducts, formatPrice, isCutout, type Cider } from '@/lib/ciders';
@@ -166,6 +167,7 @@ export default async function CiderDetailPage({ params }: { params: Params }) {
                 Cider checks out through VinoShipper, our licensed carrier. Ships to select states; 21+.
                 {cider.notAvailableIn.length > 0 && <> Not available in {cider.notAvailableIn.join(', ')}.</>}
               </p>
+              {buyable && <ShippingHoldNotice className="mt-4" />}
             </div>
           </div>
         </div>

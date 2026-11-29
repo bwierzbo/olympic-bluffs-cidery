@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
 
 function SuccessContent() {
   const searchParams = useSearchParams();
@@ -41,6 +42,7 @@ function SuccessContent() {
                 <span>If you chose shipping, it goes out within 2 to 3 business days.</span>
               </li>
             </ul>
+            <ShippingHoldNotice className="mt-5" />
           </div>
 
           <div className="mt-8 flex flex-wrap gap-3">

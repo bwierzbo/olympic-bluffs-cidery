@@ -9,6 +9,7 @@ import { getCiderCatalog, type Cider } from '@/lib/ciders';
 import { getSiteConfig } from '@/lib/site-config';
 import { getWeekSummary } from '@/lib/hours';
 import VinoShipperLoader from '@/components/site/VinoShipperLoader';
+import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
 
 // While online cider ordering is switched off in site-config, keep the page
 // out of search results. The editorial content still renders; only the
@@ -109,6 +110,7 @@ export default async function CiderPage() {
 
       <Section id="ciders" className="scroll-mt-16">
         {showCidery && packs.length === 0 && <VinoShipperLoader />}
+        {showCidery && <ShippingHoldNotice className="mb-8 max-w-[70ch]" />}
         {feedError ? (
           <div className="border border-line bg-paper p-6 text-[15px] text-ink-2">
             The cider list is taking a moment. We could not reach our cider shop just now; try again in a minute, or{' '}

@@ -45,6 +45,12 @@ export interface SiteConfig {
     note?: string;
     offSeasonLabel?: string;
   };
+  /** Orders placed orderedFrom–orderedThrough (ISO, Pacific) ship on shipsOn. */
+  shippingHold?: {
+    orderedFrom: string;
+    orderedThrough: string;
+    shipsOn: string;
+  };
   contact: {
     address1: string;
     city: string;

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Section } from '@/components/site/Section';
 import { getSiteConfig } from '@/lib/site-config';
 import LavenderShop from './LavenderShop';
+import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
 
 export async function generateMetadata(): Promise<Metadata> {
   const showLavender = getSiteConfig().navigation.showLavender;
@@ -32,6 +33,7 @@ function Intro() {
         </Link>
         .
       </p>
+      <ShippingHoldNotice className="mt-5 max-w-[60ch]" />
     </Section>
   );
 }
