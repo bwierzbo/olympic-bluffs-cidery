@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Product, ProductVariation } from '@/lib/types';
 import { useCart } from '@/components/shop/CartProvider';
 import ImageCarousel from '@/components/shop/ImageCarousel';
+import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
 
 const PLACEHOLDER_IMAGE = '/images/products/placeholder-lavender.svg';
 
@@ -351,6 +352,7 @@ export default function ProductDetailPage() {
                           <p className="mt-4 text-xs text-ink-3">
                 Pickup at the farm is free. Shipping is added at checkout through Square.
               </p>
+              <ShippingHoldNotice className="mt-4" />
           </div>
         </div>
       </div>
