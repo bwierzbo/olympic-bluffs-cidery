@@ -5,11 +5,12 @@ import { Section, Eyebrow, SectionTitle } from '@/components/site/Section';
 import CiderList from '@/components/site/CiderList';
 import PackCard from '@/components/site/PackCard';
 import NewsletterForm from '@/components/site/NewsletterForm';
-import { getCiderCatalog, type Cider } from '@/lib/ciders';
+import { getCiderCatalog, type Cider, type ShipState } from '@/lib/ciders';
 import { getSiteConfig } from '@/lib/site-config';
 import { getWeekSummary } from '@/lib/hours';
 import VinoShipperLoader from '@/components/site/VinoShipperLoader';
 import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
+import { ShipStateProvider, ShipStateSelect, ShipStateItem, ShipStateEmpty } from '@/components/site/ShipState';
 
 // While online cider ordering is switched off in site-config, keep the page
 // out of search results. The editorial content still renders; only the
@@ -52,17 +53,22 @@ export default async function CiderPage() {
   let ciders: Cider[] = [];
   let packs: Cider[] = [];
   let shipsTo: string[] = [];
+  let shipStates: ShipState[] = [];
   let feedError = false;
   try {
     const catalog = await getCiderCatalog();
     ciders = catalog.ciders;
     packs = catalog.packs;
     shipsTo = catalog.shipsTo;
+    shipStates = catalog.shipStates;
   } catch (error) {
     console.error('VinoShipper feed unavailable:', error);
     feedError = true;
   }
   const weekSummary = getWeekSummary();
+  // The ship-to filter only makes sense while cider sells online.
+  const showStateFilter = showCidery && !feedError && shipStates.length > 0;
+  const packExclusions = packs.map((p) => p.notAvailableIn);
 
   return (
     <>
@@ -93,53 +99,68 @@ export default async function CiderPage() {
         </div>
       </Section>
 
-      {packs.length > 0 && (
-        <Section tone="amber" tight id="packs" className="scroll-mt-16">
-          {showCidery && <VinoShipperLoader />}
-          <div className="mb-8">
-            <Eyebrow className="text-amber">Packs</Eyebrow>
-            <SectionTitle className="max-w-[22ch]">Six-packs and mixed cases</SectionTitle>
-          </div>
-          <div className="grid gap-5 lg:grid-cols-2">
-            {packs.map((pack) => (
-              <PackCard key={pack.slug} pack={pack} buyable={showCidery} />
-            ))}
-          </div>
-        </Section>
-      )}
-
-      <Section id="ciders" className="scroll-mt-16">
-        {showCidery && packs.length === 0 && <VinoShipperLoader />}
-        {showCidery && <ShippingHoldNotice className="mb-8 max-w-[70ch]" />}
-        {feedError ? (
-          <div className="border border-line bg-paper p-6 text-[15px] text-ink-2">
-            The cider list is taking a moment. We could not reach our cider shop just now; try again in a minute, or{' '}
-            <Link href="/visit" className="font-semibold text-ink underline underline-offset-4">
-              visit the tasting room
-            </Link>
-            .
-          </div>
-        ) : (
-          <CiderList ciders={ciders} buyable={showCidery} />
+      <ShipStateProvider states={shipStates}>
+        {showStateFilter && (
+          <section className="border-b border-line bg-paper py-5">
+            <div className="container-x">
+              <ShipStateSelect exclusions={[...packExclusions, ...ciders.map((c) => c.notAvailableIn)]} />
+            </div>
+          </section>
         )}
-        <p className="mt-8 max-w-[70ch] text-[13px] text-ink-3">
-          {showCidery ? (
-            <>
-              Cider checks out through VinoShipper, our licensed carrier, separately from the lavender shop. Pickup
-              at the farm or shipping to {shipsTo.length > 0 ? `${shipsTo.length} states (${shipsTo.join(', ')})` : 'select states'}; 21+.
-            </>
-          ) : (
-            <>
-              Online ordering is coming soon. Until then, every cider on this page is poured and sold in the tasting
-              room.{' '}
+
+        {packs.length > 0 && (
+          <Section tone="amber" tight id="packs" className="scroll-mt-16">
+            {showCidery && <VinoShipperLoader />}
+            <div className="mb-8">
+              <Eyebrow className="text-amber">Packs</Eyebrow>
+              <SectionTitle className="max-w-[22ch]">Six-packs and mixed cases</SectionTitle>
+            </div>
+            <ShipStateEmpty exclusions={packExclusions}>
+              <p className="text-ink-2">None of the packs can ship to that state.</p>
+            </ShipStateEmpty>
+            <div className="grid gap-5 lg:grid-cols-2">
+              {packs.map((pack) => (
+                <ShipStateItem key={pack.slug} notAvailableIn={pack.notAvailableIn}>
+                  <PackCard pack={pack} buyable={showCidery} />
+                </ShipStateItem>
+              ))}
+            </div>
+          </Section>
+        )}
+
+        <Section id="ciders" className="scroll-mt-16">
+          {showCidery && packs.length === 0 && <VinoShipperLoader />}
+          {showCidery && <ShippingHoldNotice className="mb-8 max-w-[70ch]" />}
+          {feedError ? (
+            <div className="border border-line bg-paper p-6 text-[15px] text-ink-2">
+              The cider list is taking a moment. We could not reach our cider shop just now; try again in a minute, or{' '}
               <Link href="/visit" className="font-semibold text-ink underline underline-offset-4">
-                Plan a visit
+                visit the tasting room
               </Link>
               .
-            </>
+            </div>
+          ) : (
+            <CiderList ciders={ciders} buyable={showCidery} />
           )}
-        </p>
-      </Section>
+          <p className="mt-8 max-w-[70ch] text-[13px] text-ink-3">
+            {showCidery ? (
+              <>
+                Cider checks out through VinoShipper, our licensed carrier, separately from the lavender shop. Pickup
+                at the farm or shipping to {shipsTo.length > 0 ? `${shipsTo.length} states (${shipsTo.join(', ')})` : 'select states'}; 21+.
+              </>
+            ) : (
+              <>
+                Online ordering is coming soon. Until then, every cider on this page is poured and sold in the tasting
+                room.{' '}
+                <Link href="/visit" className="font-semibold text-ink underline underline-offset-4">
+                  Plan a visit
+                </Link>
+                .
+              </>
+            )}
+          </p>
+        </Section>
+      </ShipStateProvider>
 
       <section className="bg-ink py-16 text-white sm:py-20">
         <div className="container-x grid gap-10 md:grid-cols-2 md:items-center">
