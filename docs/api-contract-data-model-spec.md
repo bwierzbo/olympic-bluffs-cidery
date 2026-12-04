@@ -1,72 +1,88 @@
 # API Contract & Data Model Spec -- Orders Ops Cockpit
 
 **Author**: Backend/API Engineer
-**Date**: 2026-02-26
-**Status**: Draft -- pending team review
+**Date**: 2026-02-26 (brought up to date with the code on `main`, 2026-12-04)
+**Status**: Implemented. This document now describes the code as it is; where it records a gap between the original plan and the code, it says so.
 
 ---
 
 ## Table of Contents
 
 1. [Overview](#1-overview)
-2. [Data Model Changes](#2-data-model-changes)
+2. [Data Model](#2-data-model)
 3. [API Endpoints](#3-api-endpoints)
 4. [Authentication](#4-authentication)
 5. [Error Contract](#5-error-contract)
-6. [Migration Plan](#6-migration-plan)
+6. [Migrations](#6-migrations)
+7. [Other API Surfaces](#7-other-api-surfaces)
 
 ---
 
 ## 1. Overview
 
-This spec defines the API contract and data model for the Orders Ops Cockpit. It covers:
+This spec defines the API contract and data model for the Orders Ops Cockpit (the lavender shop's admin order tools at `/admin/orders`). It covers:
 
-- New Prisma schema for audit log
-- Enhanced order list endpoint with pagination, filtering, and sorting
-- Status update endpoint with transition validation
-- Bulk operations endpoint
-- Admin authentication middleware
-- Consistent error response contract
+- The Prisma schema for orders and the audit log
+- The order list endpoint with pagination, filtering, sorting and CSV export
+- The status update endpoint with transition validation
+- Tracking, notes, bulk status and audit log endpoints
+- Admin authentication
+- The error response contract
+
+Since this spec was written the site has grown events with registration, a newsletter and a social pipeline, each with its own admin API. Section 7 lists those endpoints and where their code lives; their contracts are not specified here.
+
+Orders in this spec are **lavender shop** orders only (Square). Cider sells through VinoShipper and never creates an `Order` row.
 
 ### Design Principles
 
-- **Backward compatible**: Existing customer-facing endpoints (`GET /api/orders/[orderId]`, `POST /api/process-payment`) remain unchanged.
-- **Admin endpoints namespaced**: All new ops cockpit endpoints live under `/api/admin/orders/*`.
+- **Backward compatible**: Customer-facing endpoints (`GET /api/orders/[orderId]`, `POST /api/process-payment`) keep their original shapes.
+- **Admin endpoints namespaced**: Ops cockpit endpoints live under `/api/admin/orders/*`.
 - **Server-side filtering**: Pagination and filters execute in Postgres, not in the browser.
-- **Audit by default**: Every status change creates an audit log entry.
+- **Audit by default**: Every admin status change, tracking change and note creates an audit log entry.
 
 ---
 
-## 2. Data Model Changes
+## 2. Data Model
 
-### 2.1 Current Schema (as-is)
+### 2.1 Order
 
 ```prisma
 model Order {
   id               String   @id
-  items            Json
-  customerInfo     Json
-  fulfillmentMethod String
-  shippingAddress  Json?
-  subtotal         Int
-  shippingCost     Int
-  tax              Int
-  total            Int
+  items            Json     // Array of OrderItem objects
+  customerInfo     Json     // CustomerInfo object
+  fulfillmentMethod String  // "pickup" or "shipping"
+  shippingAddress  Json?    // ShippingAddress object (optional)
+  subtotal         Int      // in cents
+  shippingCost     Int      // in cents
+  tax              Int      // in cents
+  total            Int      // in cents
   paymentId        String
-  status           String
+  status           String   // OrderStatus enum as string
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
-  statusHistory    Json
+  statusHistory    Json     // Array of OrderStatusUpdate objects
+  trackingNumber   String?  // tracking number for shipped orders
+  adminNotes       String?  // internal notes (not shown to customer)
+  auditLog         OrderAuditLog[]
 
   @@index([status])
   @@index([createdAt])
+  @@index([fulfillmentMethod])
+  @@index([paymentId])
   @@map("orders")
 }
 ```
 
-### 2.2 New: OrderAuditLog Model
+**Order IDs**: `POST /api/process-payment` uses the Square order's `referenceId`, which is `OB-<Date.now()>` (for example `OB-1766434629197`). Only when Square returns no reference does it fall back to `OB-<timestamp>-<8 hex chars>`. See Section 4 on what that means for the customer-facing order page.
 
-A dedicated table for audit trail. This replaces the JSON `statusHistory` blob for new operations while keeping the existing field for backward compatibility.
+**Statuses** (`lib/types.ts`): `confirmed`, `processing`, `ready` (pickup only), `shipped` (shipping only), `on_hold`, `completed`, `cancelled`. Checkout creates every order as `confirmed`.
+
+**Shipping cost**: a flat `1995` cents for shipping orders, hard-coded in `app/api/process-payment/route.ts` (and in the checkout page). `tax` is always `0`.
+
+### 2.2 OrderAuditLog Model
+
+A dedicated table for the audit trail. It sits alongside the JSON `statusHistory` field, which is still written on every status change (see 6.3).
 
 ```prisma
 model OrderAuditLog {
@@ -74,11 +90,11 @@ model OrderAuditLog {
   orderId     String
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   action      String   // "status_change", "tracking_added", "note_added", "bulk_status_change"
-  actor       String   // "admin", "system", "customer" -- who performed the action
+  actor       String   // "admin", "system", "customer"
   fromStatus  String?  // previous status (null for non-status actions)
   toStatus    String?  // new status (null for non-status actions)
   note        String?  // optional note or reason
-  metadata    Json?    // extra data (tracking number, bulk operation ID, etc.)
+  metadata    Json?    // extra data (tracking number, previous note, etc.)
   createdAt   DateTime @default(now())
 
   @@index([orderId])
@@ -88,30 +104,38 @@ model OrderAuditLog {
 }
 ```
 
-### 2.3 Order Model Updates
+Who writes what:
 
-Add relation and new optional fields:
+| Writer | `action` | `actor` | `metadata` |
+|--------|----------|---------|------------|
+| `POST /api/admin/orders/:orderId/status` | `status_change` | `admin` | none |
+| `POST /api/admin/orders/bulk/status` | `bulk_status_change` | `admin` | none |
+| `POST /api/admin/orders/:orderId/tracking` | `tracking_added` | `admin` | `{ trackingNumber, previousTracking }` |
+| `POST /api/admin/orders/:orderId/notes` | `note_added` | `admin` | `{ previousNote }` when a note was replaced, else null |
+| `scripts/backfill-audit-log.ts` | `status_change` | `system` | none |
 
-```prisma
-model Order {
-  // ... existing fields unchanged ...
-  trackingNumber   String?  // tracking number for shipped orders
-  adminNotes       String?  // internal notes (not shown to customer)
-  auditLog         OrderAuditLog[]
+Checkout (`createOrder` in `lib/orders.ts`) does **not** write an audit entry; the initial `confirmed` step exists only in `statusHistory`. Only backfilled orders have a `system` "confirmed" entry in the audit log. Nothing writes `actor: "customer"`.
 
-  @@index([status])
-  @@index([createdAt])
-  @@index([fulfillmentMethod])  // NEW: for filtering
-  @@index([paymentId])          // NEW: for Square lookups
-  @@map("orders")
-}
-```
+### 2.3 Other Models
+
+The same schema (`prisma/schema.prisma`) now also holds:
+
+| Model | Table | Purpose | Code |
+|-------|-------|---------|------|
+| `Event` | `events` | Ticketed events: capacity, price per seat, 21+, waitlist; `status` draft / published / cancelled | `lib/events/*` |
+| `EventRegistration` | `event_registrations` | Seats bought or held; `status` pending / confirmed / waitlist / cancelled / refunded; `holdExpiresAt` while pending | `lib/events/service.ts` |
+| `NewsletterSubscriber` | `newsletter_subscribers` | Subscribed / unsubscribed, unique `unsubscribeToken` | `lib/newsletter/*` |
+| `NewsletterCampaign` | `newsletter_campaigns` | Markdown body; `status` draft / sending / sent / paused; sent and failed counts | `lib/newsletter/send.ts` |
+| `NewsletterDelivery` | `newsletter_deliveries` | One row per campaign and subscriber; `status` pending / sent / failed, and `skipped` when the address unsubscribed before delivery | `lib/newsletter/send.ts` |
+| `SocialPost` | `social_posts` | Instagram posts mirrored to Vercel Blob; `hidden` flag | `lib/social/*` |
+| `SocialDelivery` | `social_deliveries` | Cross-post per platform (facebook, tiktok); `status` pending / publishing / done / failed / skipped; `attempts` | `lib/social/sync.ts` |
+| `SocialSetting` | `social_settings` | Rotating tokens and watcher state. Server only, never sent to the browser | `lib/social/settings.ts` |
 
 ### 2.4 TypeScript Types
 
-```typescript
-// New types to add to lib/types.ts
+In `lib/types.ts`:
 
+```typescript
 export interface OrderAuditEntry {
   id: string;
   orderId: string;
@@ -123,9 +147,26 @@ export interface OrderAuditEntry {
   metadata: Record<string, unknown> | null;
   createdAt: string; // ISO date string
 }
+```
 
-export interface PaginatedResponse<T> {
-  data: T[];
+In `lib/orders.ts` (the shapes the list endpoint actually returns):
+
+```typescript
+export interface OrderSummary {
+  id: string;
+  status: OrderStatus;
+  fulfillmentMethod: FulfillmentMethod;
+  customerName: string;      // "firstName lastName"
+  customerEmail: string;
+  itemCount: number;         // sum of item quantities
+  total: number;             // cents
+  trackingNumber: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaginatedOrdersResult {
+  data: OrderSummary[];
   pagination: {
     page: number;
     pageSize: number;
@@ -134,42 +175,34 @@ export interface PaginatedResponse<T> {
     hasNextPage: boolean;
     hasPrevPage: boolean;
   };
-}
-
-export interface OrderListFilters {
-  status?: OrderStatus | OrderStatus[];
-  fulfillmentMethod?: FulfillmentMethod;
-  search?: string;           // searches order ID, customer name, email, phone
-  dateFrom?: string;         // ISO date
-  dateTo?: string;           // ISO date
-  sortBy?: 'createdAt' | 'updatedAt' | 'total' | 'status';
-  sortOrder?: 'asc' | 'desc';
-}
-
-export interface BulkStatusUpdateRequest {
-  orderIds: string[];
-  status: OrderStatus;
-  note?: string;
-}
-
-export interface BulkStatusUpdateResponse {
-  succeeded: string[];       // order IDs that were updated
-  failed: Array<{
-    orderId: string;
-    error: string;           // reason for failure
-  }>;
+  counts: Record<string, number>; // order count per status, across all orders
 }
 ```
+
+`lib/types.ts` also still declares `PaginatedResponse<T>`, `OrderListFilters`, `BulkStatusUpdateRequest` and `BulkStatusUpdateResponse` from the original plan. Nothing imports them; the routes use the types above and inline body types.
+
+The allowed status transitions live in `lib/status-transitions.ts`:
+
+| From | Allowed to |
+|------|-----------|
+| `confirmed` | `processing`, `on_hold`, `cancelled` |
+| `processing` | `ready` (pickup only), `shipped` (shipping only), `on_hold`, `cancelled` |
+| `ready` | `completed`, `on_hold`, `cancelled` |
+| `shipped` | `completed`, `on_hold`, `cancelled` |
+| `on_hold` | `confirmed`, `processing`, `cancelled` |
+| `completed`, `cancelled` | none (terminal) |
+
+A note is required when moving to `on_hold` or `cancelled`.
 
 ---
 
 ## 3. API Endpoints
 
-All admin endpoints require authentication (see Section 4).
+All `/api/admin/*` endpoints require authentication (see Section 4).
 
 ### 3.1 List Orders (with pagination + filters)
 
-**Replaces**: `GET /api/orders` (which returns all orders with no filters)
+**Replaces**: `GET /api/orders` for the admin (see 6.3)
 
 ```
 GET /api/admin/orders
@@ -180,15 +213,15 @@ GET /api/admin/orders
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `page` | int | `1` | Page number (1-based) |
-| `pageSize` | int | `25` | Items per page (max 100) |
-| `status` | string | -- | Filter by status. Comma-separated for multiple: `confirmed,processing` |
-| `fulfillment` | string | -- | Filter: `pickup` or `shipping` |
-| `search` | string | -- | Search order ID, customer name, email, phone |
+| `pageSize` | int | `20` | Items per page, clamped to 1..100 |
+| `status` | string | -- | Comma-separated statuses (`confirmed,processing`); unknown values are dropped. Also accepts `active` or `archived` as shorthand |
+| `fulfillment` | string | -- | `pickup` or `shipping`; anything else is ignored |
+| `search` | string | -- | Order ID (case-insensitive), or customer email, first name, last name, phone (case-sensitive substring of the JSON field) |
 | `dateFrom` | string | -- | ISO date. Orders created on or after |
-| `dateTo` | string | -- | ISO date. Orders created on or before |
-| `sortBy` | string | `createdAt` | Sort field: `createdAt`, `updatedAt`, `total`, `status` |
-| `sortOrder` | string | `desc` | Sort direction: `asc` or `desc` |
-| `tab` | string | -- | Shorthand: `active` = statuses `confirmed,processing,ready,shipped`; `completed` = `completed,cancelled`. Overrides `status` if both provided. |
+| `dateTo` | string | -- | ISO date. Orders created on or before the **end** of that day (server time) |
+| `sortBy` | string | `createdAt` | `createdAt`, `updatedAt`, `total`, `status`; anything else falls back to `createdAt` |
+| `sortOrder` | string | `desc` | `asc` or `desc` |
+| `tab` | string | -- | `active` = `confirmed,processing,ready,shipped,on_hold`; `completed` = `completed,cancelled`. Overrides `status` if both are given |
 
 **Response** `200 OK`:
 
@@ -196,17 +229,13 @@ GET /api/admin/orders
 {
   "data": [
     {
-      "id": "OB-1708900000-a1b2c3d4",
+      "id": "OB-1708900000000",
       "status": "confirmed",
       "fulfillmentMethod": "shipping",
-      "customerInfo": {
-        "firstName": "Jane",
-        "lastName": "Doe",
-        "email": "jane@example.com",
-        "phone": "555-0100"
-      },
-      "total": 3500,
+      "customerName": "Jane Doe",
+      "customerEmail": "jane@example.com",
       "itemCount": 2,
+      "total": 3495,
       "trackingNumber": null,
       "createdAt": "2026-02-20T10:00:00.000Z",
       "updatedAt": "2026-02-20T10:00:00.000Z"
@@ -214,50 +243,34 @@ GET /api/admin/orders
   ],
   "pagination": {
     "page": 1,
-    "pageSize": 25,
+    "pageSize": 20,
     "totalItems": 47,
-    "totalPages": 2,
+    "totalPages": 3,
     "hasNextPage": true,
     "hasPrevPage": false
   },
   "counts": {
-    "active": 12,
-    "completed": 35
+    "confirmed": 5,
+    "processing": 4,
+    "shipped": 3,
+    "completed": 33,
+    "cancelled": 2
   }
 }
 ```
 
 **Notes**:
-- The list response returns a **summary view** (no `items` array, no `shippingAddress`, no `statusHistory`). This keeps the payload small. Use the detail endpoint for full data.
-- `itemCount` is a computed field: sum of quantities across all items.
-- `counts` provides tab badge numbers without extra queries (always computed regardless of filters).
+- The list returns a **summary view** (no `items`, no `shippingAddress`, no `statusHistory`). Use the detail endpoint for full data.
+- `counts` is the number of orders per status across **all** orders, regardless of filters. Statuses with no orders are absent. The UI adds them up for its tab badges.
+- Implementation: `getOrdersPaginated()` in `lib/orders.ts` runs `findMany`, `count` and a `groupBy` on status in parallel.
 
-**Prisma query sketch**:
+#### 3.1a CSV Export
 
-```typescript
-const where: Prisma.OrderWhereInput = {};
-if (statusFilter) where.status = { in: statusFilter };
-if (fulfillment) where.fulfillmentMethod = fulfillment;
-if (dateFrom || dateTo) {
-  where.createdAt = {};
-  if (dateFrom) where.createdAt.gte = new Date(dateFrom);
-  if (dateTo) where.createdAt.lte = new Date(dateTo);
-}
-if (search) {
-  where.OR = [
-    { id: { contains: search, mode: 'insensitive' } },
-    { customerInfo: { path: ['email'], string_contains: search } },
-    { customerInfo: { path: ['firstName'], string_contains: search } },
-    { customerInfo: { path: ['lastName'], string_contains: search } },
-    { customerInfo: { path: ['phone'], string_contains: search } },
-  ];
-}
-
-const [orders, totalItems] = await Promise.all([
-  prisma.order.findMany({ where, orderBy, skip, take }),
-  prisma.order.count({ where }),
-]);
 ```
+GET /api/admin/orders/export
+```
+
+Takes the same query parameters as the list (pagination ignored, up to 10,000 rows) and returns `text/csv` as `orders-export-YYYY-MM-DD.csv`, built from the summary view by `lib/csv-export.ts`.
 
 ---
 
@@ -274,46 +287,49 @@ GET /api/admin/orders/:orderId
 ```json
 {
   "order": {
-    "id": "OB-1708900000-a1b2c3d4",
+    "id": "OB-1708900000000",
     "items": [...],
     "customerInfo": {...},
     "fulfillmentMethod": "shipping",
     "shippingAddress": {...},
-    "subtotal": 2500,
-    "shippingCost": 1000,
+    "subtotal": 1500,
+    "shippingCost": 1995,
     "tax": 0,
-    "total": 3500,
+    "total": 3495,
     "paymentId": "sq_pay_abc123",
     "status": "confirmed",
-    "trackingNumber": null,
-    "adminNotes": null,
     "createdAt": "2026-02-20T10:00:00.000Z",
     "updatedAt": "2026-02-20T10:00:00.000Z",
-    "auditLog": [
-      {
-        "id": "uuid-1",
-        "action": "status_change",
-        "actor": "system",
-        "fromStatus": null,
-        "toStatus": "confirmed",
-        "note": "Order confirmed and payment received",
-        "metadata": null,
-        "createdAt": "2026-02-20T10:00:00.000Z"
-      }
-    ]
-  }
+    "statusHistory": [...],
+    "trackingNumber": null,
+    "adminNotes": null
+  },
+  "auditLog": [
+    {
+      "id": "uuid-1",
+      "orderId": "OB-1708900000000",
+      "action": "status_change",
+      "actor": "admin",
+      "fromStatus": "confirmed",
+      "toStatus": "processing",
+      "note": null,
+      "metadata": null,
+      "createdAt": "2026-02-21T09:00:00.000Z"
+    }
+  ]
 }
 ```
 
 **Notes**:
-- Returns full order with nested `auditLog` (ordered by `createdAt` asc).
-- The existing customer-facing `GET /api/orders/[orderId]` remains unchanged (no audit log, no admin notes).
+- `auditLog` is a sibling of `order`, not nested in it, ordered by `createdAt` ascending.
+- `404` with `{ "error": "NOT_FOUND", "detail": "Order '<id>' not found" }` when the order does not exist.
+- The customer-facing `GET /api/orders/[orderId]` returns `{ order }` without `trackingNumber`, `adminNotes` or the audit log. The order page (`app/orders/[orderId]/page.tsx`) shows progress from `statusHistory`.
 
 ---
 
 ### 3.3 Update Order Status
 
-**Replaces**: `POST /api/orders/[orderId]/status`
+**Replaces**: `POST /api/orders/[orderId]/status` (see 6.3)
 
 ```
 POST /api/admin/orders/:orderId/status
@@ -328,31 +344,20 @@ POST /api/admin/orders/:orderId/status
 }
 ```
 
-**Validation Rules**:
-- Status must be a valid `OrderStatus` value.
-- Status transition must be allowed (see transition map in the status model spec, Task #8).
-- If transitioning to `shipped`, `trackingNumber` is accepted as optional metadata.
+**Validation Rules** (`validateTransition()` in `lib/status-transitions.ts`):
+- `status` is required (`400 MISSING_FIELD`).
+- The order must exist (`404 NOT_FOUND`).
+- The transition must be in the table in 2.4 (`422 INVALID_TRANSITION`, with `allowedTransitions`). Terminal statuses return an empty list.
+- `ready` only for pickup orders, `shipped` only for shipping orders (`422 FULFILLMENT_MISMATCH`).
+- A note is required for `on_hold` and `cancelled` (`422 NOTE_REQUIRED`).
+- The body takes no tracking number. Tracking is set through 3.4.
 
 **Response** `200 OK`:
 
 ```json
 {
-  "success": true,
-  "order": {
-    "id": "OB-1708900000-a1b2c3d4",
-    "status": "processing",
-    "updatedAt": "2026-02-26T12:00:00.000Z"
-  },
-  "auditEntry": {
-    "id": "uuid-2",
-    "action": "status_change",
-    "actor": "admin",
-    "fromStatus": "confirmed",
-    "toStatus": "processing",
-    "note": "Starting to prepare order",
-    "createdAt": "2026-02-26T12:00:00.000Z"
-  },
-  "emailSent": true
+  "order": { ...full order, as in 3.2 without trackingNumber/adminNotes... },
+  "transition": { "from": "confirmed", "to": "processing" }
 }
 ```
 
@@ -360,19 +365,18 @@ POST /api/admin/orders/:orderId/status
 
 ```json
 {
-  "error": "Invalid status transition",
+  "error": "INVALID_TRANSITION",
   "detail": "Cannot transition from 'completed' to 'processing'",
-  "currentStatus": "completed",
-  "requestedStatus": "processing",
-  "allowedTransitions": ["cancelled"]
+  "allowedTransitions": []
 }
 ```
 
 **Side Effects**:
-1. Updates `orders.status` and `orders.updatedAt`.
-2. Appends to `orders.statusHistory` JSON (backward compat).
-3. Creates `OrderAuditLog` row.
-4. Sends status email (non-blocking; failure logged but does not fail the request).
+1. Updates `orders.status` and `orders.updatedAt`, and appends to `orders.statusHistory` (`updateOrderStatus()` in `lib/orders.ts`).
+2. Creates an `OrderAuditLog` row (`status_change`, `admin`).
+3. Sends the customer an email for `processing`, `ready`, `shipped` and `completed` (fire-and-forget; a failure is logged and does not fail the request). No email for `on_hold` or `cancelled`.
+
+**Note**: the shipped email is sent without a tracking number. The admin UI's "mark shipped" dialog calls this endpoint first and 3.4 afterwards, so the tracking number is saved but is not in the shipped email.
 
 ---
 
@@ -386,40 +390,27 @@ POST /api/admin/orders/:orderId/tracking
 
 ```json
 {
-  "trackingNumber": "1Z999AA10123456784",
-  "note": "Shipped via UPS Ground"
+  "trackingNumber": "1Z999AA10123456784"
 }
 ```
 
 **Validation**:
-- Order must exist.
-- Order `fulfillmentMethod` must be `shipping`.
-- `trackingNumber` must be a non-empty string.
+- `trackingNumber` must be a non-empty string (`400 MISSING_FIELD`).
+- Order must exist (`404 NOT_FOUND`).
+- Order `fulfillmentMethod` must be `shipping` (`422 FULFILLMENT_MISMATCH`).
 
 **Response** `200 OK`:
 
 ```json
 {
-  "success": true,
-  "order": {
-    "id": "OB-1708900000-a1b2c3d4",
-    "trackingNumber": "1Z999AA10123456784",
-    "updatedAt": "2026-02-26T12:00:00.000Z"
-  },
-  "auditEntry": {
-    "id": "uuid-3",
-    "action": "tracking_added",
-    "actor": "admin",
-    "note": "Shipped via UPS Ground",
-    "metadata": { "trackingNumber": "1Z999AA10123456784" },
-    "createdAt": "2026-02-26T12:00:00.000Z"
-  }
+  "orderId": "OB-1708900000000",
+  "trackingNumber": "1Z999AA10123456784"
 }
 ```
 
 **Notes**:
-- This does NOT automatically change status to `shipped`. The admin can set tracking and then update status separately, or do both in one flow from the UI.
-- If status is currently `processing`, the UI may offer a combined "Ship + Add Tracking" action that calls both endpoints sequentially.
+- The value is trimmed and replaces any earlier tracking number. The audit entry's note is generated ("Tracking number set to '…'" or "updated from '…' to '…'"), and `metadata` holds `{ trackingNumber, previousTracking }`. A `note` in the body is ignored.
+- This does NOT change status to `shipped`. The admin UI offers a combined action: the status dialog for `shipped` has a tracking field, and on confirm the UI calls 3.3 and then this endpoint.
 
 ---
 
@@ -441,19 +432,14 @@ POST /api/admin/orders/:orderId/notes
 
 ```json
 {
-  "success": true,
-  "auditEntry": {
-    "id": "uuid-4",
-    "action": "note_added",
-    "actor": "admin",
-    "note": "Customer called about delivery window. Prefers morning.",
-    "createdAt": "2026-02-26T12:05:00.000Z"
-  }
+  "orderId": "OB-1708900000000",
+  "adminNotes": "Customer called about delivery window. Prefers morning."
 }
 ```
 
 **Notes**:
-- Creates an audit log entry only. The `adminNotes` field on the order is a convenience field for the "latest note" -- it gets overwritten by each new note. The full history is in the audit log.
+- `note` is required (`400 MISSING_FIELD`); the order must exist (`404 NOT_FOUND`).
+- `adminNotes` on the order holds the latest note and is overwritten by each new one. The audit entry (`note_added`) keeps the new note, and `metadata.previousNote` keeps the one it replaced, so the full history is in the audit log.
 
 ---
 
@@ -467,37 +453,35 @@ POST /api/admin/orders/bulk/status
 
 ```json
 {
-  "orderIds": ["OB-123-abc", "OB-456-def", "OB-789-ghi"],
+  "orderIds": ["OB-123", "OB-456", "OB-789"],
   "status": "processing",
   "note": "Batch processing started"
 }
 ```
 
 **Validation**:
-- `orderIds` must be a non-empty array, max 50 items.
-- `status` must be a valid `OrderStatus`.
-- Each order is validated individually for transition legality.
+- `orderIds` must be a non-empty array (`400 MISSING_FIELD`), max 50 items (`400 LIMIT_EXCEEDED`).
+- `status` is required (`400 MISSING_FIELD`).
+- Each order is validated individually with the same rules as 3.3.
 
 **Response** `200 OK` (partial success is possible):
 
 ```json
 {
-  "succeeded": ["OB-123-abc", "OB-456-def"],
+  "succeeded": ["OB-123", "OB-456"],
   "failed": [
     {
-      "orderId": "OB-789-ghi",
-      "error": "Cannot transition from 'completed' to 'processing'"
+      "orderId": "OB-789",
+      "error": "Cannot transition from terminal status 'completed'"
     }
-  ],
-  "auditEntries": 2,
-  "emailsSent": 2
+  ]
 }
 ```
 
 **Implementation Notes**:
-- Uses a database transaction for all updates (all-or-nothing per individual order, but partial success across the batch).
-- Each successful update creates its own `OrderAuditLog` entry with `action: "bulk_status_change"` and `metadata: { bulkOperationId: "<uuid>" }` to group them.
-- Emails are sent after all DB writes complete (non-blocking, fire-and-forget).
+- Orders are processed one after another, each on its own; there is no wrapping database transaction.
+- Each successful update appends to `statusHistory` and creates its own `OrderAuditLog` entry with `action: "bulk_status_change"`.
+- **Not implemented (from the original plan; open question, 2026-12-04):** grouping the entries with `metadata: { bulkOperationId }`, and sending status emails after the batch. Today a bulk change sends **no** customer emails, unlike 3.3.
 
 ---
 
@@ -512,7 +496,8 @@ GET /api/admin/orders/:orderId/audit
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `page` | int | `1` | Page number |
-| `pageSize` | int | `50` | Items per page (max 100) |
+| `pageSize` | int | `50` | Items per page, clamped to 1..100 |
+| `action` | string | -- | Only entries with this `action` |
 
 **Response** `200 OK`:
 
@@ -521,6 +506,7 @@ GET /api/admin/orders/:orderId/audit
   "data": [
     {
       "id": "uuid-1",
+      "orderId": "OB-1708900000000",
       "action": "status_change",
       "actor": "system",
       "fromStatus": null,
@@ -531,6 +517,7 @@ GET /api/admin/orders/:orderId/audit
     },
     {
       "id": "uuid-2",
+      "orderId": "OB-1708900000000",
       "action": "status_change",
       "actor": "admin",
       "fromStatus": "confirmed",
@@ -551,79 +538,88 @@ GET /api/admin/orders/:orderId/audit
 }
 ```
 
+Entries are ordered by `createdAt` ascending. `404 NOT_FOUND` when the order does not exist. (The `system` entry above appears only on orders that were backfilled; see 2.2.)
+
 ---
 
 ## 4. Authentication
 
-### Current State
+### Admin session
 
-The admin password check (`POST /api/admin/verify`) only gates the UI. The order API routes have zero authentication -- anyone can call `GET /api/orders` or `POST /api/orders/[orderId]/status`.
-
-### Proposed Approach
-
-**Simple cookie-based session** for admin endpoints. No external auth provider needed for this small-team use case.
+**Cookie-based session** for all `/api/admin/*` endpoints (`lib/admin-auth.ts`). No external auth provider and no session table.
 
 #### Flow:
 
-1. `POST /api/admin/verify` -- unchanged, but now sets an `HttpOnly` cookie:
+1. `POST /api/admin/verify` with `{ "password": "..." }`. If it equals `ADMIN_PASSWORD`, the response is `{ "success": true }` and sets:
    ```
-   Set-Cookie: admin_session=<signed-token>; HttpOnly; Secure; SameSite=Strict; Path=/api/admin; Max-Age=28800
+   Set-Cookie: admin_session=<token>; HttpOnly; Secure (production only); SameSite=Strict; Path=/api/admin; Max-Age=28800
    ```
-   Token: `HMAC-SHA256(timestamp + "admin", ADMIN_PASSWORD)` -- simple, no DB session table needed.
+   Token: `base64("<timestamp>:" + HMAC-SHA256("admin:<timestamp>", ADMIN_PASSWORD))`, valid for 8 hours. A wrong password returns `401 { "error": "Invalid password" }`; an unset `ADMIN_PASSWORD` returns `500`.
 
-2. All `/api/admin/*` routes check for this cookie via a shared middleware function:
+2. Every `/api/admin/*` route except `verify` and `logout` calls `requireAdmin()` first:
    ```typescript
    // lib/admin-auth.ts
-   export function requireAdmin(request: NextRequest): boolean {
-     const cookie = request.cookies.get('admin_session');
-     if (!cookie) return false;
-     return verifyAdminToken(cookie.value);
+   export function requireAdmin(request: NextRequest): NextResponse | null {
+     // null when the cookie is valid; otherwise the 401 response to return
    }
    ```
+   The signature check is timing-safe, and tokens older than 8 hours are rejected.
 
-3. If cookie is missing or invalid, return `401 Unauthorized`:
-   ```json
-   { "error": "Authentication required" }
-   ```
+3. Missing cookie: `401 { "error": "AUTH_REQUIRED", "detail": "Authentication required" }`. Invalid or expired cookie: `401 { "error": "AUTH_INVALID", "detail": "Session expired or invalid. Please log in again." }`.
 
-4. `POST /api/admin/logout` -- clears the cookie.
+4. `POST /api/admin/logout` clears the cookie.
 
-**Existing customer-facing routes remain unauthenticated** (`GET /api/orders/[orderId]` for order tracking pages). Order IDs are unguessable (UUID component), so this is acceptable for the current scale.
+Because the cookie path is `/api/admin`, server-rendered pages under `/admin` cannot read it; the admin pages are client components that call the API. Changing `ADMIN_PASSWORD` invalidates every session.
+
+### Cron routes
+
+`/api/cron/*` do not use the admin cookie. They require `Authorization: Bearer $CRON_SECRET` and answer `401 { "error": "Unauthorized" }` otherwise (see Section 7).
+
+### Unauthenticated order routes
+
+**Customer-facing** `GET /api/orders/[orderId]` (used by the order tracking page) is unauthenticated by design. The original assumption that order IDs are unguessable no longer holds: checkout IDs are `OB-<millisecond timestamp>` with no random part (see 2.1), so anyone who knows roughly when an order was placed could find it, along with the customer's name, email, phone and address.
+
+The legacy `GET /api/orders` (every order, full detail) and `POST /api/orders/[orderId]/status` (any status change, no transition rules, sends customer emails) are also still unauthenticated. Nothing in the app calls them any more; see 6.3.
 
 ---
 
 ## 5. Error Contract
 
-All admin API endpoints use a consistent error response shape:
+The **order** admin endpoints (Section 3) and `requireAdmin()` use this error shape:
 
 ```typescript
 interface ApiError {
-  error: string;           // machine-readable error type
+  error: string;           // machine-readable error code
   detail?: string;         // human-readable description
-  field?: string;          // which field caused the error (for validation)
   [key: string]: unknown;  // additional context (e.g., allowedTransitions)
 }
 ```
+
+Error codes in use: `INVALID_JSON`, `MISSING_FIELD`, `LIMIT_EXCEEDED`, `NOT_FOUND`, `INVALID_TRANSITION`, `FULFILLMENT_MISMATCH`, `NOTE_REQUIRED`, `UPDATE_FAILED`, `AUTH_REQUIRED`, `AUTH_INVALID`. No endpoint returns a `field` key.
+
+The newer areas (events, newsletter, social, `square-mode`, `test-email`) do not follow this contract. They return `{ "error": "<plain sentence for the owner>" }`. Public event registration adds a `code` (`INVALID`, `UNDER_21`, `CLOSED`, `SOLD_OUT`, `NOT_ENOUGH_SEATS`, `DECLINED`) and sometimes `seatsLeft`.
 
 ### HTTP Status Codes
 
 | Code | Usage |
 |------|-------|
 | `200` | Success |
-| `400` | Bad request (malformed JSON, missing required fields) |
+| `400` | Bad request (malformed JSON, missing required fields, too many orders in a bulk request) |
 | `401` | Not authenticated |
-| `404` | Order not found |
-| `422` | Validation error (invalid status transition, business rule violation) |
+| `402` | Card declined (event registration) |
+| `404` | Order (or event) not found |
+| `409` | Conflict in the newer areas (event closed or sold out, newsletter already sending) |
+| `422` | Order validation error (invalid transition, fulfillment mismatch, note required) |
 | `500` | Internal server error |
+| `503` | Not configured (newsletter AI drafting without AI Gateway credentials) |
 
 ### Example Error Responses
 
 **400 Bad Request**:
 ```json
 {
-  "error": "VALIDATION_ERROR",
-  "detail": "pageSize must be between 1 and 100",
-  "field": "pageSize"
+  "error": "LIMIT_EXCEEDED",
+  "detail": "Maximum 50 orders per bulk operation"
 }
 ```
 
@@ -639,104 +635,139 @@ interface ApiError {
 ```json
 {
   "error": "INVALID_TRANSITION",
-  "detail": "Cannot transition from 'completed' to 'processing'",
-  "currentStatus": "completed",
-  "requestedStatus": "processing",
-  "allowedTransitions": ["cancelled"]
+  "detail": "Cannot transition from 'confirmed' to 'shipped'",
+  "allowedTransitions": ["processing", "on_hold", "cancelled"]
 }
 ```
 
 ---
 
-## 6. Migration Plan
+## 6. Migrations
 
-### 6.1 Prisma Migration: Add OrderAuditLog + Order Fields
+### 6.1 Prisma Migrations
 
-**Migration name**: `add_audit_log_and_order_fields`
+All in `prisma/migrations/`:
 
-SQL equivalent:
+| Migration | What it adds |
+|-----------|--------------|
+| `20251222223135_init` | `orders` |
+| `20260226000000_add_audit_log_and_order_fields` | `order_audit_log`; `orders.trackingNumber`, `orders.adminNotes`; indexes on `fulfillmentMethod` and `paymentId` (this spec) |
+| `20260922000000_add_events_and_newsletter` | `events`, `event_registrations`, `newsletter_subscribers`, `newsletter_campaigns`, `newsletter_deliveries` |
+| `20260924000000_event_registration_holds` | `holdExpiresAt`, `refundId`, `reminderSentAt`, `cancelledAt` on `event_registrations`; `imageAlt`, `cancelledAt` on `events` |
+| `20261030000000_add_social_pipeline` | `social_posts`, `social_deliveries`, `social_settings` |
 
-```sql
--- Add new columns to orders table
-ALTER TABLE orders ADD COLUMN "trackingNumber" TEXT;
-ALTER TABLE orders ADD COLUMN "adminNotes" TEXT;
+Migrations are applied to the live database by hand, each time with the owner's go-ahead.
 
--- Create audit log table
-CREATE TABLE order_audit_log (
-  id TEXT PRIMARY KEY DEFAULT gen_random_uuid(),
-  "orderId" TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  action TEXT NOT NULL,
-  actor TEXT NOT NULL,
-  "fromStatus" TEXT,
-  "toStatus" TEXT,
-  note TEXT,
-  metadata JSONB,
-  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+### 6.2 Scripts
 
--- Indexes
-CREATE INDEX idx_audit_order_id ON order_audit_log("orderId");
-CREATE INDEX idx_audit_created_at ON order_audit_log("createdAt");
-CREATE INDEX idx_audit_action ON order_audit_log(action);
+- `scripts/backfill-audit-log.ts` (`npx tsx scripts/backfill-audit-log.ts`): one-time conversion of each order's `statusHistory` into `OrderAuditLog` rows (`action: status_change`, `actor: system`, timestamps kept). It also extracts tracking numbers from notes of the form `Tracking: …` into `Order.trackingNumber`. It skips orders that already have audit entries, so it is safe to run again.
+- `scripts/migrate-orders.ts`: imports the JSON order files in `data/orders/` into the `orders` table, skipping orders that already exist.
 
--- New indexes on orders
-CREATE INDEX idx_orders_fulfillment ON orders("fulfillmentMethod");
-CREATE INDEX idx_orders_payment ON orders("paymentId");
-```
-
-### 6.2 Data Migration: Backfill Audit Log from statusHistory
-
-After the schema migration, run a one-time script to convert existing `statusHistory` JSON entries into `OrderAuditLog` rows:
-
-```typescript
-// scripts/backfill-audit-log.ts
-const orders = await prisma.order.findMany({
-  select: { id: true, statusHistory: true },
-});
-
-for (const order of orders) {
-  const history = order.statusHistory as OrderStatusUpdate[];
-  let prevStatus: string | null = null;
-
-  for (const entry of history) {
-    await prisma.orderAuditLog.create({
-      data: {
-        orderId: order.id,
-        action: 'status_change',
-        actor: 'system', // historical entries attributed to system
-        fromStatus: prevStatus,
-        toStatus: entry.status,
-        note: entry.note || null,
-        createdAt: new Date(entry.timestamp),
-      },
-    });
-    prevStatus = entry.status;
-  }
-}
-```
+Both write to whatever database `DATABASE_URL` points at.
 
 ### 6.3 Backward Compatibility
 
-- The `statusHistory` JSON field is **kept** and continues to be appended to on status changes. This ensures existing customer-facing order tracking pages work without changes.
+- The `statusHistory` JSON field is **kept** and still appended to on every status change (single and bulk), so the customer-facing order tracking page works without changes.
 - The `OrderAuditLog` table is the authoritative source for the admin dashboard.
-- The old `GET /api/orders` and `POST /api/orders/[orderId]/status` routes remain functional but are soft-deprecated. The admin UI will switch to the new `/api/admin/orders/*` routes.
+- The old `GET /api/orders` and `POST /api/orders/[orderId]/status` routes remain functional but are soft-deprecated. The admin UI has switched to the `/api/admin/orders/*` routes and no longer calls them. (Whether to keep or remove them is an open question, 2026-12-04; see Section 4.)
 
 ---
 
-## Appendix: File Mapping for Implementation
+## 7. Other API Surfaces
 
-| Spec Section | New/Modified File |
-|--------------|-------------------|
+Endpoints outside the orders cockpit, for orientation. Each area's contract lives in its code (DTO types in `lib/events/types.ts` and `lib/newsletter/types.ts`). All `/api/admin/*` routes need the admin cookie (Section 4).
+
+### 7.1 Checkout and catalog (public)
+
+| Endpoint | Purpose | Code |
+|----------|---------|------|
+| `POST /api/process-payment` | Lavender checkout: creates a Square order, charges the card token, saves the `Order`, emails the customer and the farm. If saving fails after the charge, the order is still emailed and the farm email says it is missing from the dashboard | `lib/payments.ts`, `lib/orders.ts`, `lib/email.ts` |
+| `GET /api/square-config` | `applicationId`, `locationId`, `environment` and SDK `cdnUrl` for the Web Payments SDK, following the current Square mode (7.5) | `lib/square.ts` |
+| `GET /api/products/lavender` | Lavender products from the Square catalog (items in the "Online Sales \| Lavender Shop" category) | `lib/lavender-products.ts` |
+| `GET /api/ciders` | Slim cider list (name to slug) from the VinoShipper feed | `lib/ciders.ts` |
+
+### 7.2 Events
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/events/:slug` | Public event details with live seat count |
+| `POST /api/events/:slug/register` | Register: holds seats in a locked transaction, charges the card through a Square order, then confirms; also waitlist and free RSVPs. Holds expire after 10 minutes |
+| `GET /api/events/:slug/ics` | Calendar file |
+| `GET, POST /api/admin/events` | List and create events |
+| `GET, PATCH, DELETE /api/admin/events/:id` | Read, edit, delete (drafts with no registrations only) |
+| `POST /api/admin/events/:id/{publish,unpublish,duplicate,cancel,message}` | Lifecycle; `cancel` emails everyone and refunds payments unless `{ refund: false }`; `message` emails registrants |
+| `POST /api/admin/events/:id/registrations` | Add a registration by hand (no email) |
+| `PATCH /api/admin/events/:id/registrations/:rid` | `{ action }`: `check_in`, `undo_check_in`, `note`, `refund`, `cancel`, `confirm_waitlist` |
+| `GET /api/admin/events/:id/export` | Registrations as CSV |
+| `GET /api/admin/events/images`, `POST /api/admin/events/upload` | Pick a farm photo, or upload one to Vercel Blob |
+| `GET /api/cron/events` | Daily: releases expired seat holds and sends reminders for events in the next 36 hours |
+
+Code: `lib/events/service.ts` (seat holds, payment, refunds), `lib/events/email.ts`, `lib/payments.ts`.
+
+### 7.3 Newsletter
+
+| Endpoint | Purpose |
+|----------|---------|
+| `POST /api/newsletter` | Public signup; signing up again resubscribes |
+| `POST /api/newsletter/unsubscribe` | Unsubscribe by token, including one-click (RFC 8058); always `200` |
+| `GET, POST /api/admin/newsletter/subscribers`, `PATCH, DELETE …/:id`, `GET …/export` | Manage subscribers |
+| `GET, POST /api/admin/newsletter/campaigns`, `GET, PATCH, DELETE …/:id` | Manage campaigns |
+| `POST /api/admin/newsletter/campaigns/:id/send` | Start or resume a send: snapshots subscribers into deliveries, sends in batches of 100 through Resend, pauses with the reason if Resend refuses. Resuming sends only what is still pending |
+| `POST /api/admin/newsletter/campaigns/:id/test` | Send a test copy |
+| `POST /api/admin/newsletter/draft`, `POST …/preview`, `GET …/status` | AI draft (Vercel AI Gateway), rendered preview, sending configuration status |
+
+Code: `lib/newsletter/*`.
+
+### 7.4 Social pipeline
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/cron/social` | Instagram watcher, every 30 minutes from GitHub Actions plus a daily Vercel cron: refreshes the token, mirrors new posts, cross-posts to Facebook and TikTok. Can publish for real |
+| `GET /api/social/feed` | Public JSON feed for partner sites (`?limit`, max 50; `?tag`). See `docs/social-feed-for-partners.md` |
+| `GET /api/social/tiktok/callback` | TikTok OAuth redirect (outside `/api/admin` because the SameSite cookie is not sent on the redirect; a signed `state` proves the flow started in the admin) |
+| `GET /api/admin/social` | Connection status and the last 20 posts, without token values |
+| `POST /api/admin/social/sync` | "Sync now": the same run as the cron |
+| `PATCH /api/admin/social/posts/:id` | `{ hidden }` |
+| `POST /api/admin/social/deliveries/:id/retry` | Retry a cross-post, ignoring the automatic attempt limit |
+| `GET /api/admin/social/tiktok/connect` | Start the TikTok connection |
+
+Code: `lib/social/*`. A delivery is claimed with a conditional update (`pending|failed` to `publishing`) before sending, so overlapping runs cannot double-post.
+
+### 7.5 Admin utilities
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/admin/overview` | Everything the admin home page shows, in one request (`lib/admin-overview.ts`) |
+| `GET, POST /api/admin/square-mode` | Read or switch Square between `sandbox` and `production`. The switch is held in memory by the server instance that handled the request (`setSquareMode()` in `lib/square.ts`). It does not change `SQUARE_ENVIRONMENT` and is lost when that instance restarts |
+| `POST /api/admin/test-email` | Send a sample order confirmation and farm notification to `{ customerEmail }` |
+
+### 7.6 Cron schedule
+
+`vercel.json`: `/api/cron/events` daily at 16:00 UTC; `/api/cron/social` daily at 17:30 UTC (backstop for the 30-minute GitHub Actions run in `.github/workflows/social-sync.yml`).
+
+---
+
+## Appendix: File Mapping
+
+| Spec Section | File |
+|--------------|------|
 | Prisma schema | `prisma/schema.prisma` |
-| Audit log types | `lib/types.ts` |
-| Admin auth middleware | `lib/admin-auth.ts` (new) |
-| Order data access (pagination, filters) | `lib/orders.ts` |
-| List orders endpoint | `app/api/admin/orders/route.ts` (new) |
-| Order detail endpoint | `app/api/admin/orders/[orderId]/route.ts` (new) |
-| Status update endpoint | `app/api/admin/orders/[orderId]/status/route.ts` (new) |
-| Tracking endpoint | `app/api/admin/orders/[orderId]/tracking/route.ts` (new) |
-| Notes endpoint | `app/api/admin/orders/[orderId]/notes/route.ts` (new) |
-| Bulk status endpoint | `app/api/admin/orders/bulk/status/route.ts` (new) |
-| Audit log endpoint | `app/api/admin/orders/[orderId]/audit/route.ts` (new) |
-| Backfill script | `scripts/backfill-audit-log.ts` (new) |
-| Migration | `prisma/migrations/YYYYMMDD_add_audit_log_and_order_fields/` |
+| Order and audit log types | `lib/types.ts` |
+| Status transition rules | `lib/status-transitions.ts` |
+| Admin auth | `lib/admin-auth.ts` |
+| Order data access (pagination, filters, audit queries) | `lib/orders.ts` |
+| CSV export | `lib/csv-export.ts` |
+| Order emails | `lib/email.ts` |
+| Login / logout | `app/api/admin/verify/route.ts`, `app/api/admin/logout/route.ts` |
+| List orders endpoint | `app/api/admin/orders/route.ts` |
+| Export endpoint | `app/api/admin/orders/export/route.ts` |
+| Order detail endpoint | `app/api/admin/orders/[orderId]/route.ts` |
+| Status update endpoint | `app/api/admin/orders/[orderId]/status/route.ts` |
+| Tracking endpoint | `app/api/admin/orders/[orderId]/tracking/route.ts` |
+| Notes endpoint | `app/api/admin/orders/[orderId]/notes/route.ts` |
+| Bulk status endpoint | `app/api/admin/orders/bulk/status/route.ts` |
+| Audit log endpoint | `app/api/admin/orders/[orderId]/audit/route.ts` |
+| Legacy order routes | `app/api/orders/route.ts`, `app/api/orders/[orderId]/route.ts`, `app/api/orders/[orderId]/status/route.ts` |
+| Backfill script | `scripts/backfill-audit-log.ts` |
+| JSON order import | `scripts/migrate-orders.ts` |
+| Migration | `prisma/migrations/20260226000000_add_audit_log_and_order_fields/` |
