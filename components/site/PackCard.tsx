@@ -46,6 +46,9 @@ export default function PackCard({ pack, buyable = true }: { pack: Cider; buyabl
             ))}
           </ul>
         )}
+{buyable && pack.notAvailableIn.length > 0 && (
+          <p className="mt-2 text-xs text-ink-3">Does not ship to {pack.notAvailableIn.join(', ')}.</p>
+        )}
         <div className="flex-1" />
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <Link href={href} className="text-sm font-semibold text-ink-2 underline-offset-4 hover:text-ink hover:underline">

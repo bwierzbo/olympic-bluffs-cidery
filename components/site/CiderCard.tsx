@@ -62,6 +62,9 @@ export default function CiderCard({
             ))}
           </ul>
         )}
+{buyable && cider.notAvailableIn.length > 0 && (
+          <p className="mt-2 text-xs text-ink-3">Does not ship to {cider.notAvailableIn.join(', ')}.</p>
+        )}
         <div className="flex-1" />
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

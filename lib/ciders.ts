@@ -97,6 +97,13 @@ export interface CiderCatalog {
   packs: Cider[];
   /** State codes VinoShipper can ship this producer's products to */
   shipsTo: string[];
+  /** The same states with their names, for the ship-to selector */
+  shipStates: ShipState[];
+}
+
+export interface ShipState {
+  abbr: string;
+  name: string;
 }
 
 interface FeedResponse {
@@ -216,11 +223,31 @@ export async function getCiderCatalog(): Promise<CiderCatalog> {
   // Featured first, then the feed's own order.
   all.sort((a, b) => Number(b.featured) - Number(a.featured));
 
-  const shipsTo = (data.states ?? []).map((st) => st.abbr).filter((c): c is string => Boolean(c));
+  const shipStates: ShipState[] = (data.states ?? [])
+    .map((st) => ({ abbr: (st.abbr ?? '').trim().toUpperCase(), name: clean(st.name) ?? '' }))
+    .filter((st) => st.abbr.length > 0)
+    .map((st) => ({ abbr: st.abbr, name: st.name || st.abbr }));
+  const shipsTo = shipStates.map((st) => st.abbr);
+
+  // Exclusions are expected as state codes; accept full names too, matched
+  // against the feed's own state list, so the selector can compare codes.
+  const codeByName = new Map(shipStates.map((st) => [st.name.toLowerCase(), st.abbr]));
+  for (const c of all) {
+    c.notAvailableIn = [
+      ...new Set(
+        c.notAvailableIn
+          .map((s) => (typeof s === 'string' ? s.trim() : ''))
+          .filter((s) => s.length > 0)
+          .map((s) => codeByName.get(s.toLowerCase()) ?? s.toUpperCase()),
+      ),
+    ];
+  }
+
   return {
     ciders: all.filter((c) => !c.isPack),
     packs: all.filter((c) => c.isPack),
     shipsTo,
+    shipStates,
   };
 }
 
