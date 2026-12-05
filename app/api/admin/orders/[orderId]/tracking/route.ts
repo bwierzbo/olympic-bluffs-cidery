@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
+import { setTrackingNumber } from '@/lib/orders';
 
 /**
  * POST /api/admin/orders/[orderId]/tracking
@@ -56,29 +57,10 @@ export async function POST(
     );
   }
 
-  const previousTracking = order.trackingNumber;
-
-  // Update the tracking number
-  const updated = await prisma.order.update({
-    where: { id: orderId },
-    data: { trackingNumber: trackingNumber.trim() },
-  });
-
-  // Create audit log entry
-  await prisma.orderAuditLog.create({
-    data: {
-      orderId,
-      action: 'tracking_added',
-      actor: 'admin',
-      note: previousTracking
-        ? `Tracking number updated from '${previousTracking}' to '${trackingNumber.trim()}'`
-        : `Tracking number set to '${trackingNumber.trim()}'`,
-      metadata: { trackingNumber: trackingNumber.trim(), previousTracking },
-    },
-  });
+  const saved = await setTrackingNumber(orderId, trackingNumber, order.trackingNumber);
 
   return NextResponse.json({
-    orderId: updated.id,
-    trackingNumber: updated.trackingNumber,
+    orderId,
+    trackingNumber: saved,
   });
 }
