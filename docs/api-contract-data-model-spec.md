@@ -74,7 +74,7 @@ model Order {
 }
 ```
 
-**Order IDs**: `POST /api/process-payment` uses the Square order's `referenceId`, which is `OB-<Date.now()>` (for example `OB-1766434629197`). Only when Square returns no reference does it fall back to `OB-<timestamp>-<8 hex chars>`. See Section 4 on what that means for the customer-facing order page.
+**Order IDs**: `POST /api/process-payment` generates `OB-<Date.now()>-<16 random hex chars>` (for example `OB-1766434629197-3f9a0c27b14e8d65`) and sends the same value to Square as the order's `referenceId`. The random part keeps the customer-facing order page unguessable (see Section 4). Orders placed before 2026-12-04 have the older timestamp-only form `OB-<Date.now()>` and keep it.
 
 **Statuses** (`lib/types.ts`): `confirmed`, `processing`, `ready` (pickup only), `shipped` (shipping only), `on_hold`, `completed`, `cancelled`. Checkout creates every order as `confirmed`.
 
@@ -109,7 +109,7 @@ Who writes what:
 | Writer | `action` | `actor` | `metadata` |
 |--------|----------|---------|------------|
 | `POST /api/admin/orders/:orderId/status` | `status_change` | `admin` | none |
-| `POST /api/admin/orders/bulk/status` | `bulk_status_change` | `admin` | none |
+| `POST /api/admin/orders/bulk/status` | `bulk_status_change` | `admin` | `{ bulkOperationId }`, shared by every entry of one request |
 | `POST /api/admin/orders/:orderId/tracking` | `tracking_added` | `admin` | `{ trackingNumber, previousTracking }` |
 | `POST /api/admin/orders/:orderId/notes` | `note_added` | `admin` | `{ previousNote }` when a note was replaced, else null |
 | `scripts/backfill-audit-log.ts` | `status_change` | `system` | none |
@@ -202,7 +202,7 @@ All `/api/admin/*` endpoints require authentication (see Section 4).
 
 ### 3.1 List Orders (with pagination + filters)
 
-**Replaces**: `GET /api/orders` for the admin (see 6.3)
+**Replaces**: the old `GET /api/orders`, now removed (see 6.3)
 
 ```
 GET /api/admin/orders
@@ -229,7 +229,7 @@ GET /api/admin/orders
 {
   "data": [
     {
-      "id": "OB-1708900000000",
+      "id": "OB-1708900000000-3f9a0c27b14e8d65",
       "status": "confirmed",
       "fulfillmentMethod": "shipping",
       "customerName": "Jane Doe",
@@ -287,7 +287,7 @@ GET /api/admin/orders/:orderId
 ```json
 {
   "order": {
-    "id": "OB-1708900000000",
+    "id": "OB-1708900000000-3f9a0c27b14e8d65",
     "items": [...],
     "customerInfo": {...},
     "fulfillmentMethod": "shipping",
@@ -307,7 +307,7 @@ GET /api/admin/orders/:orderId
   "auditLog": [
     {
       "id": "uuid-1",
-      "orderId": "OB-1708900000000",
+      "orderId": "OB-1708900000000-3f9a0c27b14e8d65",
       "action": "status_change",
       "actor": "admin",
       "fromStatus": "confirmed",
@@ -329,7 +329,7 @@ GET /api/admin/orders/:orderId
 
 ### 3.3 Update Order Status
 
-**Replaces**: `POST /api/orders/[orderId]/status` (see 6.3)
+**Replaces**: the old `POST /api/orders/[orderId]/status`, now removed (see 6.3)
 
 ```
 POST /api/admin/orders/:orderId/status
@@ -374,7 +374,7 @@ POST /api/admin/orders/:orderId/status
 **Side Effects**:
 1. Updates `orders.status` and `orders.updatedAt`, and appends to `orders.statusHistory` (`updateOrderStatus()` in `lib/orders.ts`).
 2. Creates an `OrderAuditLog` row (`status_change`, `admin`).
-3. Sends the customer an email for `processing`, `ready`, `shipped` and `completed` (fire-and-forget; a failure is logged and does not fail the request). No email for `on_hold` or `cancelled`.
+3. Sends the customer an email for `processing`, `ready`, `shipped` and `completed` through `sendStatusEmail()` in `lib/email.ts` (fire-and-forget; a failure is logged and does not fail the request). No email for `on_hold` or `cancelled`.
 
 **Note**: the shipped email is sent without a tracking number. The admin UI's "mark shipped" dialog calls this endpoint first and 3.4 afterwards, so the tracking number is saved but is not in the shipped email.
 
@@ -403,7 +403,7 @@ POST /api/admin/orders/:orderId/tracking
 
 ```json
 {
-  "orderId": "OB-1708900000000",
+  "orderId": "OB-1708900000000-3f9a0c27b14e8d65",
   "trackingNumber": "1Z999AA10123456784"
 }
 ```
@@ -432,7 +432,7 @@ POST /api/admin/orders/:orderId/notes
 
 ```json
 {
-  "orderId": "OB-1708900000000",
+  "orderId": "OB-1708900000000-3f9a0c27b14e8d65",
   "adminNotes": "Customer called about delivery window. Prefers morning."
 }
 ```
@@ -474,14 +474,15 @@ POST /api/admin/orders/bulk/status
       "orderId": "OB-789",
       "error": "Cannot transition from terminal status 'completed'"
     }
-  ]
+  ],
+  "emailsQueued": 2
 }
 ```
 
 **Implementation Notes**:
 - Orders are processed one after another, each on its own; there is no wrapping database transaction.
-- Each successful update appends to `statusHistory` and creates its own `OrderAuditLog` entry with `action: "bulk_status_change"`.
-- **Not implemented (from the original plan; open question, 2026-12-04):** grouping the entries with `metadata: { bulkOperationId }`, and sending status emails after the batch. Today a bulk change sends **no** customer emails, unlike 3.3.
+- Each successful update appends to `statusHistory` and creates its own `OrderAuditLog` entry with `action: "bulk_status_change"` and `metadata: { bulkOperationId: "<uuid>" }`, the same id for every order in the request.
+- Customers get the same status email as in 3.3 (`sendStatusEmail()`), for `processing`, `ready`, `shipped` and `completed`. The emails go out after the response (Next.js `after()`), one at a time; a failure is logged and does not affect the others. `emailsQueued` is the number of emails scheduled: the count of `succeeded` when the status sends an email, else `0`.
 
 ---
 
@@ -506,7 +507,7 @@ GET /api/admin/orders/:orderId/audit
   "data": [
     {
       "id": "uuid-1",
-      "orderId": "OB-1708900000000",
+      "orderId": "OB-1708900000000-3f9a0c27b14e8d65",
       "action": "status_change",
       "actor": "system",
       "fromStatus": null,
@@ -517,7 +518,7 @@ GET /api/admin/orders/:orderId/audit
     },
     {
       "id": "uuid-2",
-      "orderId": "OB-1708900000000",
+      "orderId": "OB-1708900000000-3f9a0c27b14e8d65",
       "action": "status_change",
       "actor": "admin",
       "fromStatus": "confirmed",
@@ -577,9 +578,9 @@ Because the cookie path is `/api/admin`, server-rendered pages under `/admin` ca
 
 ### Unauthenticated order routes
 
-**Customer-facing** `GET /api/orders/[orderId]` (used by the order tracking page) is unauthenticated by design. The original assumption that order IDs are unguessable no longer holds: checkout IDs are `OB-<millisecond timestamp>` with no random part (see 2.1), so anyone who knows roughly when an order was placed could find it, along with the customer's name, email, phone and address.
+**Customer-facing** `GET /api/orders/[orderId]` (used by the order tracking page) is unauthenticated by design. It returns the customer's name, email, phone and address, so it relies on order IDs being unguessable: since 2026-12-04 each ID carries 64 random bits (see 2.1). Orders placed before then have timestamp-only IDs and stay guessable by anyone who knows roughly when they were placed.
 
-The legacy `GET /api/orders` (every order, full detail) and `POST /api/orders/[orderId]/status` (any status change, no transition rules, sends customer emails) are also still unauthenticated. Nothing in the app calls them any more; see 6.3.
+It is the only order route outside `/api/admin`; the legacy unauthenticated list and status routes were removed (see 6.3).
 
 ---
 
@@ -669,7 +670,7 @@ Both write to whatever database `DATABASE_URL` points at.
 
 - The `statusHistory` JSON field is **kept** and still appended to on every status change (single and bulk), so the customer-facing order tracking page works without changes.
 - The `OrderAuditLog` table is the authoritative source for the admin dashboard.
-- The old `GET /api/orders` and `POST /api/orders/[orderId]/status` routes remain functional but are soft-deprecated. The admin UI has switched to the `/api/admin/orders/*` routes and no longer calls them. (Whether to keep or remove them is an open question, 2026-12-04; see Section 4.)
+- The old `GET /api/orders` and `POST /api/orders/[orderId]/status` routes were **removed** on 2026-12-04. They were unauthenticated, nothing called them any more, and the admin UI uses the `/api/admin/orders/*` routes. `GET /api/orders/[orderId]` stays for the customer order page.
 
 ---
 
@@ -757,7 +758,7 @@ Code: `lib/social/*`. A delivery is claimed with a conditional update (`pending|
 | Admin auth | `lib/admin-auth.ts` |
 | Order data access (pagination, filters, audit queries) | `lib/orders.ts` |
 | CSV export | `lib/csv-export.ts` |
-| Order emails | `lib/email.ts` |
+| Order emails (incl. `sendStatusEmail()`) | `lib/email.ts` |
 | Login / logout | `app/api/admin/verify/route.ts`, `app/api/admin/logout/route.ts` |
 | List orders endpoint | `app/api/admin/orders/route.ts` |
 | Export endpoint | `app/api/admin/orders/export/route.ts` |
@@ -767,7 +768,7 @@ Code: `lib/social/*`. A delivery is claimed with a conditional update (`pending|
 | Notes endpoint | `app/api/admin/orders/[orderId]/notes/route.ts` |
 | Bulk status endpoint | `app/api/admin/orders/bulk/status/route.ts` |
 | Audit log endpoint | `app/api/admin/orders/[orderId]/audit/route.ts` |
-| Legacy order routes | `app/api/orders/route.ts`, `app/api/orders/[orderId]/route.ts`, `app/api/orders/[orderId]/status/route.ts` |
+| Customer order endpoint | `app/api/orders/[orderId]/route.ts` |
 | Backfill script | `scripts/backfill-audit-log.ts` |
 | JSON order import | `scripts/migrate-orders.ts` |
 | Migration | `prisma/migrations/20260226000000_add_audit_log_and_order_fields/` |

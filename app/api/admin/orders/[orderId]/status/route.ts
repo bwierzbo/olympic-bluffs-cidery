@@ -4,7 +4,7 @@ import { getOrder, updateOrderStatus } from '@/lib/orders';
 import { validateTransition } from '@/lib/status-transitions';
 import { prisma } from '@/lib/prisma';
 import { OrderStatus } from '@/lib/types';
-import { sendProcessingEmail, sendReadyForPickupEmail, sendShippedEmail, sendCompletedEmail } from '@/lib/email';
+import { sendStatusEmail } from '@/lib/email';
 
 /**
  * POST /api/admin/orders/[orderId]/status
@@ -91,34 +91,10 @@ export async function POST(
     },
   });
 
-  // Fire-and-forget email notifications based on new status
-  try {
-    switch (newStatus) {
-      case 'processing':
-        sendProcessingEmail(updatedOrder).catch(err =>
-          console.error('Failed to send processing email:', err),
-        );
-        break;
-      case 'ready':
-        sendReadyForPickupEmail(updatedOrder).catch(err =>
-          console.error('Failed to send ready-for-pickup email:', err),
-        );
-        break;
-      case 'shipped':
-        sendShippedEmail(updatedOrder).catch(err =>
-          console.error('Failed to send shipped email:', err),
-        );
-        break;
-      case 'completed':
-        sendCompletedEmail(updatedOrder).catch(err =>
-          console.error('Failed to send completed email:', err),
-        );
-        break;
-    }
-  } catch (err) {
-    // Email failures should not fail the status update
-    console.error('Email notification error:', err);
-  }
+  // Fire-and-forget email notification for the new status (failures are logged, never fail the update)
+  sendStatusEmail(updatedOrder, newStatus as OrderStatus).catch(err =>
+    console.error(`Failed to send ${newStatus} email:`, err),
+  );
 
   return NextResponse.json({
     order: updatedOrder,

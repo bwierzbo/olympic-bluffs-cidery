@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { Order } from './types';
+import { Order, OrderStatus } from './types';
 import { SITE_URL } from './site-url';
 
 /**
@@ -872,4 +872,28 @@ export async function sendShippedEmail(order: Order, trackingNumber?: string): P
 export async function sendCompletedEmail(order: Order): Promise<boolean> {
   const email = generateCompletedEmail(order);
   return await sendEmail(email);
+}
+
+/** Statuses that send the customer an email when an admin moves an order to them. */
+export const STATUSES_WITH_EMAIL: OrderStatus[] = ['processing', 'ready', 'shipped', 'completed'];
+
+/**
+ * The customer email for a status change, if that status has one:
+ * processing, ready, shipped and completed. Returns null for statuses that
+ * send nothing (confirmed, on_hold, cancelled). Used by the single and bulk
+ * admin status routes so both send the same emails.
+ */
+export async function sendStatusEmail(order: Order, status: OrderStatus): Promise<boolean | null> {
+  switch (status) {
+    case 'processing':
+      return sendProcessingEmail(order);
+    case 'ready':
+      return sendReadyForPickupEmail(order);
+    case 'shipped':
+      return sendShippedEmail(order);
+    case 'completed':
+      return sendCompletedEmail(order);
+    default:
+      return null;
+  }
 }
