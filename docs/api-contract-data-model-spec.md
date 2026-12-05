@@ -110,7 +110,7 @@ Who writes what:
 |--------|----------|---------|------------|
 | `POST /api/admin/orders/:orderId/status` | `status_change` | `admin` | none |
 | `POST /api/admin/orders/bulk/status` | `bulk_status_change` | `admin` | `{ bulkOperationId }`, shared by every entry of one request |
-| `POST /api/admin/orders/:orderId/tracking` | `tracking_added` | `admin` | `{ trackingNumber, previousTracking }` |
+| `POST /api/admin/orders/:orderId/tracking`, and `…/status` when it carries a `trackingNumber` | `tracking_added` | `admin` | `{ trackingNumber, previousTracking }` |
 | `POST /api/admin/orders/:orderId/notes` | `note_added` | `admin` | `{ previousNote }` when a note was replaced, else null |
 | `scripts/backfill-audit-log.ts` | `status_change` | `system` | none |
 
@@ -344,19 +344,28 @@ POST /api/admin/orders/:orderId/status
 }
 ```
 
+Marking a shipping order shipped, with its tracking number:
+
+```json
+{
+  "status": "shipped",
+  "trackingNumber": "1Z999AA10123456784"
+}
+```
+
 **Validation Rules** (`validateTransition()` in `lib/status-transitions.ts`):
 - `status` is required (`400 MISSING_FIELD`).
 - The order must exist (`404 NOT_FOUND`).
 - The transition must be in the table in 2.4 (`422 INVALID_TRANSITION`, with `allowedTransitions`). Terminal statuses return an empty list.
 - `ready` only for pickup orders, `shipped` only for shipping orders (`422 FULFILLMENT_MISMATCH`).
 - A note is required for `on_hold` and `cancelled` (`422 NOTE_REQUIRED`).
-- The body takes no tracking number. Tracking is set through 3.4.
+- `trackingNumber` is optional and accepted only with `status: "shipped"`. A non-string or blank value, or one sent with another status, returns `400 INVALID_FIELD` and changes nothing.
 
 **Response** `200 OK`:
 
 ```json
 {
-  "order": { ...full order, as in 3.2 without trackingNumber/adminNotes... },
+  "order": { ...full order, as in 3.2 without adminNotes... },
   "transition": { "from": "confirmed", "to": "processing" }
 }
 ```
@@ -371,12 +380,13 @@ POST /api/admin/orders/:orderId/status
 }
 ```
 
-**Side Effects**:
-1. Updates `orders.status` and `orders.updatedAt`, and appends to `orders.statusHistory` (`updateOrderStatus()` in `lib/orders.ts`).
-2. Creates an `OrderAuditLog` row (`status_change`, `admin`).
-3. Sends the customer an email for `processing`, `ready`, `shipped` and `completed` through `sendStatusEmail()` in `lib/email.ts` (fire-and-forget; a failure is logged and does not fail the request). No email for `on_hold` or `cancelled`.
+**Side Effects**, in this order:
+1. If a `trackingNumber` was sent, saves it and writes its `tracking_added` audit entry, exactly as 3.4 does (`setTrackingNumber()` in `lib/orders.ts`).
+2. Updates `orders.status` and `orders.updatedAt`, and appends to `orders.statusHistory` (`updateOrderStatus()` in `lib/orders.ts`).
+3. Creates an `OrderAuditLog` row (`status_change`, `admin`).
+4. Sends the customer an email for `processing`, `ready`, `shipped` and `completed` through `sendStatusEmail()` in `lib/email.ts` (fire-and-forget; a failure is logged and does not fail the request). No email for `on_hold` or `cancelled`.
 
-**Note**: the shipped email is sent without a tracking number. The admin UI's "mark shipped" dialog calls this endpoint first and 3.4 afterwards, so the tracking number is saved but is not in the shipped email.
+**Tracking in the shipped email**: the shipped email includes the order's tracking number when it has one: the one sent in this request, or one saved earlier through 3.4. Because step 1 runs before step 4, a tracking number entered in the admin UI's "mark shipped" dialog (sent with this request) is in the email. Without any tracking number the email is sent without one.
 
 ---
 
@@ -410,7 +420,7 @@ POST /api/admin/orders/:orderId/tracking
 
 **Notes**:
 - The value is trimmed and replaces any earlier tracking number. The audit entry's note is generated ("Tracking number set to '…'" or "updated from '…' to '…'"), and `metadata` holds `{ trackingNumber, previousTracking }`. A `note` in the body is ignored.
-- This does NOT change status to `shipped`. The admin UI offers a combined action: the status dialog for `shipped` has a tracking field, and on confirm the UI calls 3.3 and then this endpoint.
+- This does NOT change status to `shipped`. The admin UI's status dialog for `shipped` has a tracking field; on confirm the UI sends the tracking number with the status change (3.3) rather than calling this endpoint, so the shipped email includes it. The Tracking box in the order panel still calls this endpoint, and setting tracking after the order is marked shipped sends no email.
 
 ---
 
@@ -482,7 +492,7 @@ POST /api/admin/orders/bulk/status
 **Implementation Notes**:
 - Orders are processed one after another, each on its own; there is no wrapping database transaction.
 - Each successful update appends to `statusHistory` and creates its own `OrderAuditLog` entry with `action: "bulk_status_change"` and `metadata: { bulkOperationId: "<uuid>" }`, the same id for every order in the request.
-- Customers get the same status email as in 3.3 (`sendStatusEmail()`), for `processing`, `ready`, `shipped` and `completed`. The emails go out after the response (Next.js `after()`), one at a time; a failure is logged and does not affect the others. `emailsQueued` is the number of emails scheduled: the count of `succeeded` when the status sends an email, else `0`.
+- Customers get the same status email as in 3.3 (`sendStatusEmail()`), for `processing`, `ready`, `shipped` and `completed`. The emails go out after the response (Next.js `after()`), one at a time; a failure is logged and does not affect the others. `emailsQueued` is the number of emails scheduled: the count of `succeeded` when the status sends an email, else `0`. Bulk takes no tracking numbers; a bulk shipped email includes each order's tracking number if one was saved earlier.
 
 ---
 
@@ -596,7 +606,7 @@ interface ApiError {
 }
 ```
 
-Error codes in use: `INVALID_JSON`, `MISSING_FIELD`, `LIMIT_EXCEEDED`, `NOT_FOUND`, `INVALID_TRANSITION`, `FULFILLMENT_MISMATCH`, `NOTE_REQUIRED`, `UPDATE_FAILED`, `AUTH_REQUIRED`, `AUTH_INVALID`. No endpoint returns a `field` key.
+Error codes in use: `INVALID_JSON`, `MISSING_FIELD`, `INVALID_FIELD`, `LIMIT_EXCEEDED`, `NOT_FOUND`, `INVALID_TRANSITION`, `FULFILLMENT_MISMATCH`, `NOTE_REQUIRED`, `UPDATE_FAILED`, `AUTH_REQUIRED`, `AUTH_INVALID`. No endpoint returns a `field` key.
 
 The newer areas (events, newsletter, social, `square-mode`, `test-email`) do not follow this contract. They return `{ "error": "<plain sentence for the owner>" }`. Public event registration adds a `code` (`INVALID`, `UNDER_21`, `CLOSED`, `SOLD_OUT`, `NOT_ENOUGH_SEATS`, `DECLINED`) and sometimes `seatsLeft`.
 

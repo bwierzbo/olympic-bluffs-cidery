@@ -74,12 +74,11 @@ export default function OrderDetailPanel({ orderId, onClose, onOrderUpdated }: O
   const handleConfirmTransition = async (data: { note?: string; trackingNumber?: string }) => {
     if (!order || !transitionTarget) return;
 
-    const result = await updateStatus(order.id, transitionTarget, data.note);
+    // A tracking number entered in the shipped dialog goes with the status
+    // change, so the server saves it before sending the shipped email.
+    const trackingNumber = transitionTarget === 'shipped' ? data.trackingNumber : undefined;
+    const result = await updateStatus(order.id, transitionTarget, data.note, trackingNumber);
     if (result.success) {
-      // Add tracking if provided during a shipped transition
-      if (data.trackingNumber && transitionTarget === 'shipped') {
-        await addTracking(order.id, data.trackingNumber);
-      }
       setTransitionTarget(null);
     }
   };

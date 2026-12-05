@@ -76,7 +76,7 @@ export default function AdminOrdersPage() {
   }, [setFilters]);
 
   // Status updates (shared between board and list)
-  const { updating: statusUpdating, updateStatus, addTracking } = useStatusUpdate({
+  const { updating: statusUpdating, updateStatus } = useStatusUpdate({
     onSuccess: (orderId, newStatus) => {
       if (newStatus) {
         updateOrderInList(orderId, { status: newStatus });
@@ -145,11 +145,11 @@ export default function AdminOrdersPage() {
   // Modal confirm
   const handleModalConfirm = async (data: { note?: string; trackingNumber?: string }) => {
     if (!inlineTransition) return;
-    const result = await updateStatus(inlineTransition.orderId, inlineTransition.toStatus, data.note);
+    // A tracking number entered in the shipped dialog goes with the status
+    // change, so the server saves it before sending the shipped email.
+    const trackingNumber = inlineTransition.toStatus === 'shipped' ? data.trackingNumber : undefined;
+    const result = await updateStatus(inlineTransition.orderId, inlineTransition.toStatus, data.note, trackingNumber);
     if (result.success) {
-      if (data.trackingNumber && inlineTransition.toStatus === 'shipped') {
-        await addTracking(inlineTransition.orderId, data.trackingNumber);
-      }
       setInlineTransition(null);
     }
   };

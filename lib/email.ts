@@ -881,7 +881,8 @@ export const STATUSES_WITH_EMAIL: OrderStatus[] = ['processing', 'ready', 'shipp
  * The customer email for a status change, if that status has one:
  * processing, ready, shipped and completed. Returns null for statuses that
  * send nothing (confirmed, on_hold, cancelled). Used by the single and bulk
- * admin status routes so both send the same emails.
+ * admin status routes so both send the same emails. The shipped email
+ * includes `order.trackingNumber` when the order carries one.
  */
 export async function sendStatusEmail(order: Order, status: OrderStatus): Promise<boolean | null> {
   switch (status) {
@@ -890,7 +891,7 @@ export async function sendStatusEmail(order: Order, status: OrderStatus): Promis
     case 'ready':
       return sendReadyForPickupEmail(order);
     case 'shipped':
-      return sendShippedEmail(order);
+      return sendShippedEmail(order, order.trackingNumber || undefined);
     case 'completed':
       return sendCompletedEmail(order);
     default:
