@@ -14,6 +14,7 @@ interface UseStatusUpdateReturn {
     orderId: string,
     newStatus: OrderStatus,
     note?: string,
+    trackingNumber?: string,
   ) => Promise<StatusUpdateResult>;
   addTracking: (orderId: string, trackingNumber: string) => Promise<StatusUpdateResult>;
   addNote: (orderId: string, note: string) => Promise<StatusUpdateResult>;
@@ -30,13 +31,14 @@ export function useStatusUpdate(callbacks?: {
       orderId: string,
       newStatus: OrderStatus,
       note?: string,
+      trackingNumber?: string,
     ): Promise<StatusUpdateResult> => {
       setUpdating(true);
       try {
         const res = await fetch(`/api/admin/orders/${orderId}/status`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: newStatus, note }),
+          body: JSON.stringify({ status: newStatus, note, trackingNumber }),
         });
 
         if (!res.ok) {

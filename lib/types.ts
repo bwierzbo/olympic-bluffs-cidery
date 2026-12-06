@@ -94,6 +94,8 @@ export interface Order {
   createdAt: string; // ISO date string for JSON serialization
   updatedAt: string; // ISO date string
   statusHistory: OrderStatusUpdate[];
+  /** Set only where it is loaded for admin use (updateOrderStatus); the customer order page never gets it. */
+  trackingNumber?: string | null;
 }
 
 export interface OrderStatusUpdate {

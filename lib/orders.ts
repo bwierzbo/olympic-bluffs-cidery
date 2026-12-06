@@ -134,7 +134,38 @@ export async function updateOrderStatus(
     createdAt: dbOrder.createdAt.toISOString(),
     updatedAt: dbOrder.updatedAt.toISOString(),
     statusHistory: dbOrder.statusHistory as unknown as Order['statusHistory'],
+    trackingNumber: dbOrder.trackingNumber,
   };
+}
+
+/**
+ * Save an order's tracking number (trimmed, replacing any earlier one) and
+ * write the `tracking_added` audit entry. Callers check that the order exists
+ * and ships. Used by the tracking route, and by the status route so a
+ * tracking number sent with `shipped` is saved before the shipped email goes.
+ */
+export async function setTrackingNumber(
+  orderId: string,
+  trackingNumber: string,
+  previousTracking: string | null,
+): Promise<string> {
+  const value = trackingNumber.trim();
+  await prisma.order.update({
+    where: { id: orderId },
+    data: { trackingNumber: value },
+  });
+  await prisma.orderAuditLog.create({
+    data: {
+      orderId,
+      action: 'tracking_added',
+      actor: 'admin',
+      note: previousTracking
+        ? `Tracking number updated from '${previousTracking}' to '${value}'`
+        : `Tracking number set to '${value}'`,
+      metadata: { trackingNumber: value, previousTracking },
+    },
+  });
+  return value;
 }
 
 /**
