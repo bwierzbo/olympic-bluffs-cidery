@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSquareClient, getSquarePublicConfig } from '@/lib/square';
 import { createOrder } from '@/lib/orders';
 import { Order, OrderItem } from '@/lib/types';
-import { randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { sendOrderConfirmation, sendFarmNotification } from '@/lib/email';
 import { chargeCard, describeDecline, SquareApiError } from '@/lib/payments';
 
@@ -35,11 +35,17 @@ export async function POST(request: NextRequest) {
     const shippingCost = fulfillmentMethod === 'shipping' ? 1995 : 0;
     const subtotal = amount - shippingCost;
 
+    // Our order id, also sent to Square as the order's reference. The random
+    // part keeps it unguessable: the public order page (/orders/[orderId]) is
+    // reached by id alone and shows the customer's contact details.
+    // `OB-<ms timestamp>-<16 hex>` is 33 characters (Square allows 40).
+    const orderId = `OB-${Date.now()}-${randomBytes(8).toString('hex')}`;
+
     // 1. Create a Square Order first so it shows as "Online" in dashboard
     const squareOrderResult = await client.orders.create({
       order: {
         locationId,
-        referenceId: `OB-${Date.now()}`,
+        referenceId: orderId,
         source: { name: 'Olympic Bluffs Website' },
         lineItems: items.map((item: CheckoutItem) => ({
           name: item.name,
@@ -78,7 +84,6 @@ export async function POST(request: NextRequest) {
 
     {
       const paymentId = payment.paymentId;
-      const orderId = squareOrderResult.order?.referenceId || `OB-${Date.now()}-${randomUUID().substring(0, 8)}`;
 
       // Transform cart items to order items
       const orderItems: OrderItem[] = items.map((item: CheckoutItem) => ({

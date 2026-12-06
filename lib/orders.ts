@@ -138,37 +138,6 @@ export async function updateOrderStatus(
 }
 
 /**
- * Get all orders (for admin use)
- */
-export async function getAllOrders(): Promise<Order[]> {
-  try {
-    const dbOrders = await prisma.order.findMany({
-      orderBy: { createdAt: 'desc' },
-    });
-
-    return dbOrders.map(dbOrder => ({
-      id: dbOrder.id,
-      items: dbOrder.items as unknown as OrderItem[],
-      customerInfo: dbOrder.customerInfo as unknown as CustomerInfo,
-      fulfillmentMethod: dbOrder.fulfillmentMethod as FulfillmentMethod,
-      shippingAddress: dbOrder.shippingAddress as unknown as ShippingAddress | undefined,
-      subtotal: dbOrder.subtotal,
-      shippingCost: dbOrder.shippingCost,
-      tax: dbOrder.tax,
-      total: dbOrder.total,
-      paymentId: dbOrder.paymentId,
-      status: dbOrder.status as OrderStatus,
-      createdAt: dbOrder.createdAt.toISOString(),
-      updatedAt: dbOrder.updatedAt.toISOString(),
-      statusHistory: dbOrder.statusHistory as unknown as Order['statusHistory'],
-    }));
-  } catch (error) {
-    console.error('Error fetching orders:', error);
-    return [];
-  }
-}
-
-/**
  * Get orders by customer email (for customer lookup)
  */
 export async function getOrdersByEmail(email: string): Promise<Order[]> {
