@@ -51,6 +51,11 @@ export interface SiteConfig {
     orderedThrough: string;
     shipsOn: string;
   };
+  /** Free shipping on lavender shop orders, from–through (ISO dates, Pacific). See lib/promo.ts. */
+  lavenderFreeShipping?: {
+    from: string;
+    through: string;
+  };
   contact: {
     address1: string;
     city: string;

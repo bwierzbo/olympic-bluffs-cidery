@@ -121,7 +121,7 @@ ITEMS:
 ${itemsList}
 
 Subtotal: $${(order.subtotal / 100).toFixed(2)}
-${order.shippingCost > 0 ? `Shipping: $${(order.shippingCost / 100).toFixed(2)}` : 'Shipping: FREE (Pickup)'}
+${order.shippingCost > 0 ? `Shipping: $${(order.shippingCost / 100).toFixed(2)}` : (order.fulfillmentMethod === 'pickup' ? 'Shipping: FREE (Pickup)' : 'Shipping: FREE')}
 ${order.tax > 0 ? `Tax: $${(order.tax / 100).toFixed(2)}` : ''}
 Total: $${(order.total / 100).toFixed(2)}
 

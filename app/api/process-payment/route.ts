@@ -5,6 +5,7 @@ import { Order, OrderItem } from '@/lib/types';
 import { randomBytes, randomUUID } from 'crypto';
 import { sendOrderConfirmation, sendFarmNotification } from '@/lib/email';
 import { chargeCard, describeDecline, SquareApiError } from '@/lib/payments';
+import { isFreeShippingActive, lavenderShippingCents, LAVENDER_SHIPPING_CENTS } from '@/lib/promo';
 
 // Shape of an item from the checkout request body
 interface CheckoutItem {
@@ -32,7 +33,21 @@ export async function POST(request: NextRequest) {
     const { locationId } = getSquarePublicConfig();
 
     // Calculate amounts
-    const shippingCost = fulfillmentMethod === 'shipping' ? 1995 : 0;
+    // Shipping is the flat rate, or free while the lavender promotion runs
+    // (lib/promo.ts). A checkout page opened on one side of the promotion's
+    // first or last midnight can be paid on the other; the customer is then
+    // charged what the page showed them, for up to an hour.
+    let shippingCost = fulfillmentMethod === 'shipping' ? lavenderShippingCents() : 0;
+    if (fulfillmentMethod === 'shipping' && Array.isArray(items)) {
+      const itemsTotal = items.reduce((sum: number, item: CheckoutItem) => sum + item.price * item.quantity, 0);
+      const shown = amount - itemsTotal;
+      const hour = 60 * 60 * 1000;
+      if (shown === 0 && shippingCost > 0 && isFreeShippingActive(new Date(Date.now() - hour))) {
+        shippingCost = 0;
+      } else if (shown === LAVENDER_SHIPPING_CENTS && shippingCost === 0 && !isFreeShippingActive(new Date(Date.now() - hour))) {
+        shippingCost = LAVENDER_SHIPPING_CENTS;
+      }
+    }
     const subtotal = amount - shippingCost;
 
     // Our order id, also sent to Square as the order's reference. The random

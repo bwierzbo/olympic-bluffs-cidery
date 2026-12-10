@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Product } from '@/lib/types';
 import { useCart } from './CartProvider';
+import { ShipsFreeTag } from '@/components/site/FreeShipping';
 
 interface ProductCardProps {
   product: Product;
@@ -94,6 +95,8 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
             }`}
           />
         )}
+
+        {product.inStock && <ShipsFreeTag className="absolute left-0 top-3" />}
 
         {product.inStock && (
           <div

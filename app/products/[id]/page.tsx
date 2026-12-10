@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Product, ProductVariation } from '@/lib/types';
 import { useCart } from '@/components/shop/CartProvider';
+import { FreeShippingNote, useFreeShipping } from '@/components/site/FreeShipping';
 import ImageCarousel from '@/components/shop/ImageCarousel';
 
 const PLACEHOLDER_IMAGE = '/images/products/placeholder-lavender.svg';
@@ -18,6 +19,7 @@ export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { addToCart } = useCart();
+  const freeShipping = useFreeShipping();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [selectedVariation, setSelectedVariation] = useState<ProductVariation | null>(null);
@@ -348,9 +350,12 @@ export default function ProductDetailPage() {
               </Link>
             </div>
 
-                          <p className="mt-4 text-xs text-ink-3">
-                Pickup at the farm is free. Shipping is added at checkout through Square.
-              </p>
+            <FreeShippingNote className="mt-5 max-w-md" />
+            <p className="mt-4 text-xs text-ink-3">
+              {freeShipping
+                ? 'Pickup at the farm is free too. Checkout is through Square.'
+                : 'Pickup at the farm is free. Shipping is added at checkout through Square.'}
+            </p>
           </div>
         </div>
       </div>

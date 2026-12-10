@@ -4,6 +4,7 @@ import { Section } from '@/components/site/Section';
 import { getSiteConfig } from '@/lib/site-config';
 import LavenderShop from './LavenderShop';
 import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
+import { FreeShippingBanner } from '@/components/site/FreeShipping';
 
 export async function generateMetadata(): Promise<Metadata> {
   const showLavender = getSiteConfig().navigation.showLavender;
@@ -73,7 +74,9 @@ export default function LavenderPage() {
 
   return (
     <>
+      <FreeShippingBanner />
       <Intro />
+      <div id="shop" className="scroll-mt-28" />
       <LavenderShop />
     </>
   );

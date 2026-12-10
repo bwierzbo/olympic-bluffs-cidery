@@ -1,3 +1,5 @@
+import { FreeShippingNote } from '@/components/site/FreeShipping';
+
 export default function ShippingPage() {
   return (
     <section className="py-16 bg-white">
@@ -28,6 +30,7 @@ export default function ShippingPage() {
               <span className="text-sage-700 font-semibold">FREE</span>
             </div>
           </div>
+          <FreeShippingNote className="mb-6" />
 
           <h2 className="text-xl font-semibold text-gray-900 mt-8 mb-4">Delivery Time</h2>
           <p className="text-gray-700 mb-4">

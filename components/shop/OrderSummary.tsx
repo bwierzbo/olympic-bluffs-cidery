@@ -2,9 +2,12 @@
 
 import Image from 'next/image';
 import { useCart } from './CartProvider';
+import { ShippingPrice } from '@/components/site/FreeShipping';
 
 interface OrderSummaryProps {
   shippingCost?: number;
+  /** Shipping was chosen and a promotion makes it free: show the row with the price struck through. */
+  freeShipping?: boolean;
 }
 
 const PLACEHOLDER_IMAGE = '/images/products/placeholder-lavender.svg';
@@ -13,7 +16,7 @@ function formatPrice(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-export default function OrderSummary({ shippingCost = 0 }: OrderSummaryProps) {
+export default function OrderSummary({ shippingCost = 0, freeShipping = false }: OrderSummaryProps) {
   const { items, totalAmount } = useCart();
 
   const tax = 0; // Calculate tax if needed
@@ -56,6 +59,14 @@ export default function OrderSummary({ shippingCost = 0 }: OrderSummaryProps) {
           <div className="flex justify-between">
             <dt className="text-ink-2">Shipping</dt>
             <dd className="tabular-nums">{formatPrice(shippingCost)}</dd>
+          </div>
+        )}
+        {freeShipping && shippingCost === 0 && (
+          <div className="flex justify-between">
+            <dt className="text-ink-2">Shipping</dt>
+            <dd className="tabular-nums">
+              <ShippingPrice className="font-semibold" />
+            </dd>
           </div>
         )}
         {tax > 0 && (

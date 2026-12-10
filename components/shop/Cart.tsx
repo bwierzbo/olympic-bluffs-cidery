@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCart } from './CartProvider';
 import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
+import { FreeShippingNote, useFreeShipping } from '@/components/site/FreeShipping';
 
 const PLACEHOLDER_IMAGE = '/images/products/placeholder-lavender.svg';
 
@@ -17,6 +18,7 @@ function formatPrice(cents: number) {
  */
 export default function Cart() {
   const { items, isOpen, closeCart, removeFromCart, updateQuantity, totalAmount, totalItems } = useCart();
+  const freeShipping = useFreeShipping();
 
   if (!isOpen) return null;
 
@@ -126,7 +128,11 @@ export default function Cart() {
               <span className="text-sm text-ink-2">Subtotal</span>
               <span className="font-serif text-2xl">{formatPrice(totalAmount)}</span>
             </div>
-            <p className="text-xs text-ink-3">Shipping is chosen at checkout. Pickup at the farm is free.</p>
+            {freeShipping ? (
+              <FreeShippingNote className="text-[13px]" />
+            ) : (
+              <p className="text-xs text-ink-3">Shipping is chosen at checkout. Pickup at the farm is free.</p>
+            )}
             <ShippingHoldNotice className="text-xs" />
             <Link href="/shop/checkout" onClick={closeCart} className="btn btn-primary w-full">
               Checkout

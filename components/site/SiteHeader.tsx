@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Cart from '@/components/shop/Cart';
 import { LavenderCartButton, CiderCartButton } from './CartButtons';
+import { PromoBar } from './FreeShipping';
 
 /**
  * Single-row site header. Sits transparent over a photo hero (pages whose
@@ -69,6 +70,7 @@ export default function SiteHeader({ hoursLabel, eventPill }: SiteHeaderProps) {
         className="fixed inset-x-0 top-0 z-50 bg-ground/95 text-ink shadow-[0_1px_0_0_var(--color-line)] backdrop-blur transition-colors duration-300"
         style={{ ['--header-h' as string]: '64px' }}
       >
+        <PromoBar />
         <div className="container-x flex h-16 items-center justify-between gap-4">
           {/* Wordmark */}
           <Link href="/" className="flex flex-col leading-none" aria-label="Olympic Bluffs, home">
@@ -141,7 +143,10 @@ export default function SiteHeader({ hoursLabel, eventPill }: SiteHeaderProps) {
           would otherwise become the containing block for this fixed panel and
           collapse it to the header's height. */}
         {menuOpen && (
-          <div className="fixed inset-0 top-16 z-40 overflow-y-auto bg-ground xl:hidden">
+          <div
+            className="fixed inset-0 z-40 overflow-y-auto bg-ground xl:hidden"
+            style={{ top: 'calc(64px + var(--promo-h, 0px))' }}
+          >
             <nav className="container-x flex flex-col py-6" aria-label="Primary mobile">
               {NAV_ITEMS.map((item) => (
                 <Link

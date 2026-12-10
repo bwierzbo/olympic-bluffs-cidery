@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import PhotoHero from '@/components/site/PhotoHero';
 import StatusStrip from '@/components/site/StatusStrip';
+import { FreeShippingBanner } from '@/components/site/FreeShipping';
 import ExperienceGrid from '@/components/site/ExperienceGrid';
 import FeaturedCider from '@/components/site/FeaturedCider';
 import MakerSpotlight from '@/components/site/MakerSpotlight';
@@ -128,6 +129,7 @@ export default async function Home() {
       )}
 
       <StatusStrip />
+      <FreeShippingBanner compact />
 
       {/* The farm: intro statement and three beats */}
       <Section>

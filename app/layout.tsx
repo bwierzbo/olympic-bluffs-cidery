@@ -8,6 +8,7 @@ import { CartProvider } from "@/components/shop/CartProvider";
 import { getTodayHours } from "@/lib/hours";
 import { getNextEventAll } from "@/lib/events/listing";
 import { SITE_URL } from "@/lib/site-url";
+import { isFreeShippingActive } from "@/lib/promo";
 
 const figtree = Figtree({
   variable: "--font-figtree",
@@ -59,7 +60,11 @@ export default async function RootLayout({
   const nextEvent = await getNextEventAll();
 
   return (
-    <html lang="en" className={`${figtree.variable} ${newsreader.variable}`}>
+    <html
+      lang="en"
+      className={`${figtree.variable} ${newsreader.variable}`}
+      style={isFreeShippingActive() ? ({ "--promo-h": "36px" } as React.CSSProperties) : undefined}
+    >
       <body className="font-sans">
         <CartProvider>
           <SiteHeader

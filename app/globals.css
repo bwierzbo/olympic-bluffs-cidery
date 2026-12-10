@@ -75,7 +75,8 @@ body {
 /* Pages that open with a full-bleed photo hero sit under the fixed header;
    everything else gets pushed down by the header's height. */
 main {
-  padding-top: var(--header-h, 64px);
+  /* --promo-h: the promotion bar above the header, when one is running. */
+  padding-top: calc(var(--header-h, 64px) + var(--promo-h, 0px));
 }
 main:has(> [data-hero]:first-child) {
   padding-top: 0;

@@ -6,6 +6,8 @@ import { useCart } from '@/components/shop/CartProvider';
 import OrderSummary from '@/components/shop/OrderSummary';
 import Link from 'next/link';
 import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
+import { FreeShippingNote, ShippingPrice, useFreeShipping } from '@/components/site/FreeShipping';
+import { LAVENDER_SHIPPING_CENTS } from '@/lib/promo';
 
 // Minimal Square Web Payments SDK surface used in this file.
 // (Full typings aren't exported from 'square' for the Web Payments SDK.)
@@ -113,7 +115,9 @@ export default function CheckoutPage() {
   const isProcessingPayment = useRef(false);
   const checkIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  const shippingCost = fulfillmentMethod === 'shipping' ? 1995 : 0; // $19.95 flat rate shipping
+  // $19.95 flat rate, or free while the lavender free-shipping promotion runs (lib/promo.ts).
+  const freeShipping = useFreeShipping();
+  const shippingCost = fulfillmentMethod === 'shipping' && !freeShipping ? LAVENDER_SHIPPING_CENTS : 0;
   const total = totalAmount + shippingCost;
 
   // Redirect if cart is empty (but not during payment processing)
@@ -607,11 +611,14 @@ export default function CheckoutPage() {
                     />
                     <div className="flex-1">
                       <div className="font-medium">Ship it</div>
-                      <div className="text-sm text-ink-2">Flat rate, anywhere in the US.</div>
+                      <div className="text-sm text-ink-2">
+                        {freeShipping ? 'Anywhere in the US, on us.' : 'Flat rate, anywhere in the US.'}
+                      </div>
                     </div>
-                    <div className="text-sm font-semibold">${(1995 / 100).toFixed(2)}</div>
+                    <ShippingPrice className="text-sm font-semibold" />
                   </label>
                 </div>
+                {fulfillmentMethod === 'shipping' && <FreeShippingNote className="mt-4" />}
                 {fulfillmentMethod === 'shipping' && <ShippingHoldNotice className="mt-4" />}
               </div>
 
@@ -708,7 +715,7 @@ export default function CheckoutPage() {
             {/* Right column: order summary */}
             <div className="lg:col-span-1">
               <div className="sticky top-24">
-                <OrderSummary shippingCost={shippingCost} />
+                <OrderSummary shippingCost={shippingCost} freeShipping={fulfillmentMethod === 'shipping' && Boolean(freeShipping)} />
 
                 <button type="submit" disabled={isLoading || !card} className="btn btn-primary mt-6 w-full">
                   {isLoading ? 'Processing…' : `Pay $${(total / 100).toFixed(2)}`}
