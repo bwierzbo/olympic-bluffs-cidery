@@ -78,7 +78,7 @@ model Order {
 
 **Statuses** (`lib/types.ts`): `confirmed`, `processing`, `ready` (pickup only), `shipped` (shipping only), `on_hold`, `completed`, `cancelled`. Checkout creates every order as `confirmed`.
 
-**Shipping cost**: a flat `1995` cents for shipping orders, hard-coded in `app/api/process-payment/route.ts` (and in the checkout page). `tax` is always `0`.
+**Shipping cost**: a flat `1995` cents for shipping orders (`LAVENDER_SHIPPING_CENTS` in `lib/promo.ts`), or `0` while the `lavenderFreeShipping` promotion in `config/site-config.json` is running. `lavenderShippingCents()` in `lib/promo.ts` decides it for both the checkout page and `app/api/process-payment/route.ts`; a page opened within an hour of the promotion's first or last midnight is charged what it showed. `tax` is always `0`.
 
 ### 2.2 OrderAuditLog Model
 
