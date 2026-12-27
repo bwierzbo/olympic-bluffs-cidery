@@ -124,7 +124,7 @@ The same schema (`prisma/schema.prisma`) now also holds:
 |-------|-------|---------|------|
 | `Event` | `events` | Ticketed events: capacity, price per seat, 21+, waitlist; `status` draft / published / cancelled | `lib/events/*` |
 | `EventRegistration` | `event_registrations` | Seats bought or held; `status` pending / confirmed / waitlist / cancelled / refunded; `holdExpiresAt` while pending | `lib/events/service.ts` |
-| `NewsletterSubscriber` | `newsletter_subscribers` | Subscribed / unsubscribed, unique `unsubscribeToken` | `lib/newsletter/*` |
+| `NewsletterSubscriber` | `newsletter_subscribers` | Subscribed / unsubscribed, unique `unsubscribeToken`. `list` is `olympic-bluffs` or `salt-and-cedar`; an address is unique per list | `lib/newsletter/*` |
 | `NewsletterCampaign` | `newsletter_campaigns` | Markdown body; `status` draft / sending / sent / paused; sent and failed counts | `lib/newsletter/send.ts` |
 | `NewsletterDelivery` | `newsletter_deliveries` | One row per campaign and subscriber; `status` pending / sent / failed, and `skipped` when the address unsubscribed before delivery | `lib/newsletter/send.ts` |
 | `SocialPost` | `social_posts` | Instagram posts mirrored to Vercel Blob; `hidden` flag | `lib/social/*` |
@@ -666,6 +666,8 @@ All in `prisma/migrations/`:
 | `20260922000000_add_events_and_newsletter` | `events`, `event_registrations`, `newsletter_subscribers`, `newsletter_campaigns`, `newsletter_deliveries` |
 | `20260924000000_event_registration_holds` | `holdExpiresAt`, `refundId`, `reminderSentAt`, `cancelledAt` on `event_registrations`; `imageAlt`, `cancelledAt` on `events` |
 | `20261030000000_add_social_pipeline` | `social_posts`, `social_deliveries`, `social_settings` |
+| `20261227000000_newsletter_lists` | `newsletter_subscribers.list`, unique (`email`, `list`) |
+| `20261227000001_newsletter_lists_drop_email_unique` | Drops the unique index on `email` alone |
 
 Migrations are applied to the live database by hand, each time with the owner's go-ahead.
 
@@ -719,15 +721,17 @@ Code: `lib/events/service.ts` (seat holds, payment, refunds), `lib/events/email.
 
 | Endpoint | Purpose |
 |----------|---------|
-| `POST /api/newsletter` | Public signup; signing up again resubscribes |
+| `POST /api/newsletter` | Public signup, `{ email, source?, list? }` (`list` defaults to `olympic-bluffs`; the Salt & Cedar site sends `salt-and-cedar`); signing up again resubscribes |
 | `POST /api/newsletter/unsubscribe` | Unsubscribe by token, including one-click (RFC 8058); always `200` |
-| `GET, POST /api/admin/newsletter/subscribers`, `PATCH, DELETE …/:id`, `GET …/export` | Manage subscribers |
+| `GET, POST /api/admin/newsletter/subscribers`, `PATCH, DELETE …/:id`, `GET …/export` | Manage subscribers of one list (`list`, default `olympic-bluffs`) |
 | `GET, POST /api/admin/newsletter/campaigns`, `GET, PATCH, DELETE …/:id` | Manage campaigns |
-| `POST /api/admin/newsletter/campaigns/:id/send` | Start or resume a send: snapshots subscribers into deliveries, sends in batches of 100 through Resend, pauses with the reason if Resend refuses. Resuming sends only what is still pending |
+| `POST /api/admin/newsletter/campaigns/:id/send` | Start or resume a send: snapshots the `olympic-bluffs` list into deliveries, sends in batches of 100 through Resend, pauses with the reason if Resend refuses. Resuming sends only what is still pending |
 | `POST /api/admin/newsletter/campaigns/:id/test` | Send a test copy |
 | `POST /api/admin/newsletter/draft`, `POST …/preview`, `GET …/status` | AI draft (Vercel AI Gateway), rendered preview, sending configuration status |
 
 Code: `lib/newsletter/*`.
+
+Journal (both websites): `GET /api/journal/feed/:site` is the public article feed the Salt & Cedar site builds from; `GET /api/admin/journal` lists every article for the dashboard; `/api/keystatic/*` serves the editor. Code: `lib/journal/*`, `keystatic.config.ts`.
 
 ### 7.4 Social pipeline
 
