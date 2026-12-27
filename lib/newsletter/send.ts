@@ -5,7 +5,7 @@ import { renderNewsletter, unsubscribeOneClickUrl, unsubscribePageUrl } from './
 /**
  * Sending a campaign:
  *  1. startCampaignSend() locks the campaign (draft|paused → sending) and, for
- *     a first send, snapshots every subscribed address into a delivery row.
+ *     a first send, snapshots every subscribed Olympic Bluffs address into a delivery row.
  *  2. processCampaignSend() works through pending deliveries in batches of
  *     100 via Resend's batch API, one personalized unsubscribe link each.
  * If Resend refuses (daily limit, rate limit, bad key) the campaign is paused
@@ -37,7 +37,8 @@ export async function startCampaignSend(campaignId: string) {
 
   if (campaign.status === 'draft') {
     const subscribers = await prisma.newsletterSubscriber.findMany({
-      where: { status: 'subscribed' },
+      // Campaigns are written and branded for Olympic Bluffs, so they only go to that list.
+      where: { status: 'subscribed', list: 'olympic-bluffs' },
       select: { id: true, email: true },
     });
     if (subscribers.length === 0) throw new SendError('There are no subscribers yet.');

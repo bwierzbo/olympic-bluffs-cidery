@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Pages regenerate on the server and read journal articles from disk (lib/journal).
+  outputFileTracingIncludes: { '/**': ['./content/journal/**/*'] },
   images: {
     // Allow the shop to request lighter, right-sized images (cards don't need q75).
     qualities: [65, 75],

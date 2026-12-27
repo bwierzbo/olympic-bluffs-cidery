@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   const denied = requireAdmin(request);
   if (denied) return denied;
-  const subscribedCount = await prisma.newsletterSubscriber.count({ where: { status: 'subscribed' } });
+  const subscribedCount = await prisma.newsletterSubscriber.count({ where: { status: 'subscribed', list: 'olympic-bluffs' } });
   const body: NewsletterStatusDTO = {
     resendConfigured: isResendConfigured(),
     fromAddress: NEWSLETTER_FROM,

@@ -21,15 +21,19 @@ export const NAV_ITEMS = [
   { name: 'Events', href: '/events' },
   { name: 'Stay', href: '/stay' },
   { name: 'Makers', href: '/makers' },
+  { name: 'Journal', href: '/journal' },
   { name: 'About', href: '/about' },
 ];
 
 interface SiteHeaderProps {
   hoursLabel: string;
   eventPill: { label: string; href: string } | null;
+  /** Off until the first article is published. */
+  showJournal: boolean;
 }
 
-export default function SiteHeader({ hoursLabel, eventPill }: SiteHeaderProps) {
+export default function SiteHeader({ hoursLabel, eventPill, showJournal }: SiteHeaderProps) {
+  const navItems = NAV_ITEMS.filter((item) => showJournal || item.href !== '/journal');
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -82,7 +86,7 @@ export default function SiteHeader({ hoursLabel, eventPill }: SiteHeaderProps) {
 
           {/* Desktop nav */}
           <nav className="hidden items-center gap-6 text-[13.5px] font-medium xl:flex" aria-label="Primary">
-            {NAV_ITEMS.map((item) => (
+            {navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -148,7 +152,7 @@ export default function SiteHeader({ hoursLabel, eventPill }: SiteHeaderProps) {
             style={{ top: 'calc(64px + var(--promo-h, 0px))' }}
           >
             <nav className="container-x flex flex-col py-6" aria-label="Primary mobile">
-              {NAV_ITEMS.map((item) => (
+              {navItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}

@@ -3,6 +3,7 @@ import { SITE_URL } from '@/lib/site-url';
 import { getAllProducts } from '@/lib/ciders';
 import { getEvents, getMakers } from '@/lib/content';
 import { getLavenderProducts } from '@/lib/lavender-products';
+import { getArticles } from '@/lib/journal';
 import { getSiteConfig } from '@/lib/site-config';
 
 // Rebuilt at most hourly so new ciders (VinoShipper) and lavender products
@@ -60,6 +61,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   for (const m of getMakers()) {
     if (!m.placeholder) entries.push(page(`/makers/${m.slug}`, 0.4, 'monthly'));
+  }
+
+  const articles = await getArticles();
+  if (articles.length > 0) entries.push(page('/journal', 0.7));
+  for (const a of articles) {
+    entries.push({ ...page(a.href, 0.6, 'monthly'), lastModified: new Date(a.publishedDate) });
   }
 
   return entries;

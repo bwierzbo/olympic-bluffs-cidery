@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import AdminLoginGate from '@/components/admin/AdminLoginGate';
+import { SITE_KEYS, SITES, type SiteKey } from '@/lib/journal/sites';
 import type { CampaignDTO, NewsletterStatusDTO, SubscriberDTO, SubscriberStatus } from '@/lib/newsletter/types';
 import {
   apiFetch,
@@ -98,7 +99,6 @@ function NewsletterDashboard() {
             className={tabClass(tab === 'subscribers')}
           >
             Subscribers
-            {status && <span className="ml-1.5 text-gray-400 font-normal">({status.subscribedCount})</span>}
           </button>
         </div>
 
@@ -160,7 +160,7 @@ function CampaignsTab() {
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <p className="text-sm text-gray-600">Write a newsletter, preview it, send yourself a test, then send it.</p>
+        <p className="text-sm text-gray-600">Write a newsletter, preview it, send yourself a test, then send it. It goes to the Olympic Bluffs list only.</p>
         <button type="button" onClick={createCampaign} disabled={creating} className={primaryButton}>
           {creating ? 'Creating...' : 'New newsletter'}
         </button>
@@ -246,9 +246,10 @@ function SubscribersTab() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
+  const [list, setList] = useState<SiteKey>('olympic-bluffs');
   const [reloadToken, setReloadToken] = useState(0);
 
-  const queryKey = `${debouncedSearch}|${filter}|${reloadToken}`;
+  const queryKey = `${list}|${debouncedSearch}|${filter}|${reloadToken}`;
   const [result, setResult] = useState<{ key: string; data: SubscribersResponse } | null>(null);
   const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
   const loading = result?.key !== queryKey && loadError?.key !== queryKey;
@@ -268,12 +269,11 @@ function SubscribersTab() {
 
   useEffect(() => {
     let cancelled = false;
-    const key = `${debouncedSearch}|${filter}|${reloadToken}`;
-    const params = new URLSearchParams();
+    const key = `${list}|${debouncedSearch}|${filter}|${reloadToken}`;
+    const params = new URLSearchParams({ list });
     if (debouncedSearch) params.set('q', debouncedSearch);
     if (filter !== 'all') params.set('status', filter);
-    const qs = params.toString();
-    apiFetch<SubscribersResponse>(`/api/admin/newsletter/subscribers${qs ? `?${qs}` : ''}`)
+    apiFetch<SubscribersResponse>(`/api/admin/newsletter/subscribers?${params}`)
       .then((data) => {
         if (!cancelled) setResult({ key, data });
       })
@@ -283,7 +283,7 @@ function SubscribersTab() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, filter, reloadToken, handleError]);
+  }, [list, debouncedSearch, filter, reloadToken, handleError]);
 
   const reload = () => setReloadToken((n) => n + 1);
 
@@ -296,10 +296,10 @@ function SubscribersTab() {
     try {
       const { subscriber } = await apiFetch<{ subscriber: SubscriberDTO }>('/api/admin/newsletter/subscribers', {
         method: 'POST',
-        body: { email },
+        body: { email, list },
       });
       setNewEmail('');
-      setAddMessage({ ok: true, text: `Added ${subscriber.email}.` });
+      setAddMessage({ ok: true, text: `Added ${subscriber.email} to the ${SITES[list].label} list.` });
       reload();
     } catch (err) {
       setAddMessage({ ok: false, text: handleError(err) });
@@ -343,6 +343,26 @@ function SubscribersTab() {
 
   return (
     <div className="space-y-4">
+      <div role="group" aria-label="Subscriber list" className="flex flex-wrap gap-2">
+        {SITE_KEYS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={list === key}
+            onClick={() => {
+              setList(key);
+              setAddMessage(null);
+              setConfirmDeleteId(null);
+            }}
+            className={`rounded-md border px-3 py-2 text-sm font-medium ${
+              list === key ? 'border-sage-600 bg-sage-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            {SITES[key].label}
+          </button>
+        ))}
+      </div>
+
       {/* Counts + export */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex gap-3">
@@ -355,7 +375,7 @@ function SubscribersTab() {
             <div className="text-xs text-gray-500">Unsubscribed</div>
           </div>
         </div>
-        <a href="/api/admin/newsletter/subscribers/export" download className={`${secondaryButton} self-start sm:self-auto`}>
+        <a href={`/api/admin/newsletter/subscribers/export?list=${list}`} download className={`${secondaryButton} self-start sm:self-auto`}>
           Export CSV
         </a>
       </div>
@@ -363,7 +383,7 @@ function SubscribersTab() {
       {/* Add */}
       <form onSubmit={addSubscriber} className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
         <label htmlFor="new-subscriber-email" className="block text-sm font-medium text-gray-700 mb-2">
-          Add a subscriber
+          Add a subscriber to the {SITES[list].label} list
         </label>
         <div className="flex flex-col sm:flex-row gap-2">
           <input

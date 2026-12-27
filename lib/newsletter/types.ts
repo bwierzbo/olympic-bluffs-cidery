@@ -58,5 +58,6 @@ export interface NewsletterStatusDTO {
   fromAddress: string;
   /** AI Gateway credentials present (AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN) */
   aiConfigured: boolean;
+  /** Olympic Bluffs list: the people a campaign goes to */
   subscribedCount: number;
 }

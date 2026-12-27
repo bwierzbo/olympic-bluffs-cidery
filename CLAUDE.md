@@ -59,6 +59,13 @@ Two-part architecture:
 - Deliveries are claimed with a conditional update (`pending|failed → publishing`) before sending, so overlapping runs can't double-post. Auto-retry: 3 attempts, posts from the last 7 days. The admin Retry button ignores both limits.
 - Instagram grid: `components/site/InstagramFeed.tsx` (homepage band, and `InstagramGrid` on /farm). Partner JSON feed: `/api/social/feed` (`docs/social-feed-for-partners.md`). Admin: `/admin/social`.
 
+### Journal (both websites) and newsletter lists
+
+- One editor for two journals: `/admin/journal` lists articles and links to the Keystatic editor at `/keystatic` (`keystatic.config.ts`). Articles are Markdoc files in `content/journal/`, photos in `public/images/journal/`. Each has "Show on": both sites, Olympic Bluffs, or Salt & Cedar.
+- Olympic Bluffs renders `/journal`. The Salt & Cedar site (repo `salt-and-cedar`, `src/lib/journal.ts`) builds its journal from `/api/journal/feed/salt-and-cedar`, so keep that feed's fields stable. Articles on both sites use the Olympic Bluffs URL as canonical.
+- The editor works in `npm run dev`; on the live site it is 404 until `NEXT_PUBLIC_KEYSTATIC_CLOUD_PROJECT` ("team/project" from keystatic.cloud) is set. Each save there is a commit to `main`. This repo is public, so drafts are readable on GitHub.
+- Newsletter subscribers have a `list` (`olympic-bluffs` or `salt-and-cedar`). The Salt & Cedar site posts signups to `/api/newsletter` with its list. Campaigns only ever go to the `olympic-bluffs` list (`lib/newsletter/send.ts`).
+
 ## Critical Configuration
 
 ### Environment Variables (.env.local)

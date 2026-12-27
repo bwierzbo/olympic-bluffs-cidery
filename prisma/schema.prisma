@@ -123,16 +123,18 @@ model EventRegistration {
 
 model NewsletterSubscriber {
   id               String    @id @default(uuid())
-  email            String    @unique
+  email            String
+  list             String    @default("olympic-bluffs") // olympic-bluffs | salt-and-cedar (lib/journal/sites.ts)
   status           String    @default("subscribed") // subscribed | unsubscribed
-  source           String?   // footer | cider | admin | import
+  source           String?   // footer | cider | journal | website | admin | import
   unsubscribeToken String    @unique @default(uuid())
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   unsubscribedAt   DateTime?
   deliveries       NewsletterDelivery[]
 
-  @@index([status])
+  @@unique([email, list])
+  @@index([list, status])
   @@map("newsletter_subscribers")
 }
 

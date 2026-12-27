@@ -74,7 +74,7 @@ body {
 
 /* Pages that open with a full-bleed photo hero sit under the fixed header;
    everything else gets pushed down by the header's height. */
-main {
+:where(header[data-site-header]) ~ main {
   /* --promo-h: the promotion bar above the header, when one is running. */
   padding-top: calc(var(--header-h, 64px) + var(--promo-h, 0px));
 }
@@ -287,4 +287,72 @@ vs-cart-stage {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-amber);
+}
+
+/* Journal article bodies (lib/journal renderBody). */
+.journal-prose {
+  font-size: 17px;
+  line-height: 1.75;
+}
+.journal-prose > * + * {
+  margin-top: 1.25em;
+}
+.journal-prose h2,
+.journal-prose h3 {
+  font-family: var(--font-serif);
+  line-height: 1.2;
+}
+.journal-prose h2 {
+  font-size: 30px;
+}
+.journal-prose h3 {
+  font-size: 23px;
+}
+.journal-prose > * + h2 {
+  margin-top: 1.6em;
+}
+.journal-prose > * + h3 {
+  margin-top: 1.5em;
+}
+.journal-prose :is(h2, h3) + * {
+  margin-top: 0.6em;
+}
+.journal-prose a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.journal-prose :is(ul, ol) {
+  padding-left: 1.4em;
+}
+.journal-prose ul {
+  list-style: disc;
+}
+.journal-prose ol {
+  list-style: decimal;
+}
+.journal-prose li + li {
+  margin-top: 0.4em;
+}
+.journal-prose blockquote {
+  border-left: 2px solid var(--color-sage);
+  padding-left: 1.1em;
+  font-family: var(--font-serif);
+  font-size: 1.25em;
+  font-style: italic;
+}
+.journal-prose img {
+  width: 100%;
+  height: auto;
+}
+.journal-prose hr {
+  border-top: 1px solid var(--color-line);
+}
+.journal-prose table {
+  display: block;
+  overflow-x: auto;
+}
+.journal-prose :is(th, td) {
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.5em 0.75em;
+  text-align: left;
 }

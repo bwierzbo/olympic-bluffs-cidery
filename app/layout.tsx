@@ -4,9 +4,11 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
+import SiteChrome from "@/components/site/SiteChrome";
 import { CartProvider } from "@/components/shop/CartProvider";
 import { getTodayHours } from "@/lib/hours";
 import { getNextEventAll } from "@/lib/events/listing";
+import { getArticles } from "@/lib/journal";
 import { SITE_URL } from "@/lib/site-url";
 import { isFreeShippingActive } from "@/lib/promo";
 
@@ -58,6 +60,8 @@ export default async function RootLayout({
 }>) {
   const today = getTodayHours();
   const nextEvent = await getNextEventAll();
+  // The Journal links appear once there is something to read.
+  const showJournal = (await getArticles()).length > 0;
 
   return (
     <html
@@ -67,16 +71,22 @@ export default async function RootLayout({
     >
       <body className="font-sans">
         <CartProvider>
-          <SiteHeader
-            hoursLabel={today.headerLabel}
-            eventPill={
-              nextEvent
-                ? { label: nextEvent.shortLabel, href: nextEvent.href }
-                : null
+          <SiteChrome
+            header={
+              <SiteHeader
+                hoursLabel={today.headerLabel}
+                eventPill={
+                  nextEvent
+                    ? { label: nextEvent.shortLabel, href: nextEvent.href }
+                    : null
+                }
+                showJournal={showJournal}
+              />
             }
-          />
-          <main className="min-h-screen">{children}</main>
-          <SiteFooter />
+            footer={<SiteFooter showJournal={showJournal} />}
+          >
+            {children}
+          </SiteChrome>
         </CartProvider>
         <Analytics />
       </body>

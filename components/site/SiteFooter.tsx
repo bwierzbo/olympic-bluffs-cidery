@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { getSiteConfig } from '@/lib/site-config';
 import NewsletterForm from './NewsletterForm';
 
-export default function SiteFooter() {
+export default function SiteFooter({ showJournal }: { showJournal: boolean }) {
   const { contact } = getSiteConfig();
   const year = new Date().getFullYear();
 
@@ -67,6 +67,7 @@ export default function SiteFooter() {
           <div className={`${head} mt-4`}>About</div>
           <Link href="/about" className={link}>Scott &amp; Ginger</Link>
           <Link href="/makers" className={link}>Makers</Link>
+          {showJournal && <Link href="/journal" className={link}>Journal</Link>}
           <Link href="/visit#contact" className={link}>Contact</Link>
         </div>
       </div>
