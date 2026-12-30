@@ -27,6 +27,19 @@ function Intro() {
         Most of what is on these shelves starts in our fields: oils distilled from our own harvest, culinary buds, honey
         from the apiary. The rest is made by the makers we work with.
       </p>
+      <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-ink-2">
+        We are a member farm of the Sequim Lavender Growers Association, the nonprofit behind the Sequim Lavender
+        Festival every July. See the festival, the bloom season and all the valley&rsquo;s farms at{' '}
+        <a
+          href="https://lavenderfestival.com"
+          target="_blank"
+          rel="noopener"
+          className="font-semibold text-ink underline underline-offset-4"
+        >
+          lavenderfestival.com
+        </a>
+        .
+      </p>
       <p className="mt-3 text-sm text-ink-3">
         Lavender orders check out through Square; cider checks out separately through{' '}
         <Link href="/cider#ciders" className="underline underline-offset-4 hover:text-ink">
