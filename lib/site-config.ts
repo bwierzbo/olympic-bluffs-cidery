@@ -44,6 +44,7 @@ export interface SiteConfig {
     weekly: Partial<Record<'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat', [string, string]>>;
     note?: string;
     offSeasonLabel?: string;
+    offSeasonNotice?: string;
   };
   /** Orders placed orderedFrom–orderedThrough (ISO, Pacific) ship on shipsOn. */
   shippingHold?: {

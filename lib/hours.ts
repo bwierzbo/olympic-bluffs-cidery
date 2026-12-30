@@ -32,6 +32,8 @@ export interface HoursConfig {
   note?: string;
   /** Header and status-strip label outside the season, e.g. "Private tastings by appointment". */
   offSeasonLabel?: string;
+  /** Full off-season line for the homepage strip; replaces the label and call link there. */
+  offSeasonNotice?: string;
 }
 
 export interface TodayHours {
