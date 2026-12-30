@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import PhotoHero from '@/components/site/PhotoHero';
 import StatusStrip from '@/components/site/StatusStrip';
+import FarmNow from '@/components/site/FarmNow';
 import { FreeShippingBanner } from '@/components/site/FreeShipping';
 import ExperienceGrid from '@/components/site/ExperienceGrid';
 import FeaturedCider from '@/components/site/FeaturedCider';
@@ -130,6 +131,7 @@ export default async function Home() {
 
       <StatusStrip />
       <FreeShippingBanner compact />
+      <FarmNow />
 
       {/* The farm: intro statement and three beats */}
       <Section>
@@ -137,7 +139,7 @@ export default async function Home() {
           <div>
             <Eyebrow>The farm</Eyebrow>
             <p className="mt-3 font-serif text-[clamp(28px,3.6vw,44px)] leading-[1.15]">
-              We planted 480 cider apple trees, 3,400 lavender plants, an acre of ancient grain and an apiary on a
+              We planted 480 cider apple trees, 3,800 lavender plants, an acre of ancient grain and an apiary on a
               bluff over the water.
             </p>
           </div>
@@ -228,7 +230,7 @@ export default async function Home() {
             <SectionTitle className="max-w-[20ch]">We came for the festival and never really left</SectionTitle>
             <p className="mt-5 max-w-[56ch] leading-relaxed text-ink-2">
               In 2015 we visited the Olympic Peninsula for the first time during the lavender festival. Five years
-              later we made it home. Since then we have planted an orchard, 3,400 lavender plants, an acre of
+              later we made it home. Since then we have planted an orchard, 3,800 lavender plants, an acre of
               grain, an apiary, and, in November 2024, opened Salt and Cedar Bed and Breakfast.
             </p>
             <Link href="/about" className="btn btn-secondary mt-7">

@@ -1,0 +1,13 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Olympic Bluffs//Events//EN
+BEGIN:VEVENT
+UID:sequim-lavender-festival-2027@olympicbluffs.com
+DTSTAMP:20261230T000000Z
+DTSTART;VALUE=DATE:20270716
+DTEND;VALUE=DATE:20270719
+SUMMARY:Sequim Lavender Festival
+LOCATION:Carrie Blake Park\, 202 N Blake Ave\, Sequim\, WA
+URL:https://www.olympicbluffs.com/events/lavender-festival
+END:VEVENT
+END:VCALENDAR

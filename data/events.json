@@ -2,6 +2,21 @@
   "_comment": "Public events list. `kind`: 'festival' | 'class' | 'tasting' | 'external'. `registration`: 'none' (info only), 'external' (ticketUrl on another site), 'internal' (reserved for the on-site registration system, Phase 6; not active yet). Dates are Pacific time. Past events stay listed and are shown greyed out. An event with a `feature` block takes over the homepage hero (and gets a full page at its href) from now through the end of its last day.",
   "events": [
     {
+      "slug": "sequim-lavender-festival-2027",
+      "title": "Sequim Lavender Festival",
+      "kind": "external",
+      "startsAt": "2027-07-16T09:00:00-07:00",
+      "endsAt": "2027-07-18T17:00:00-07:00",
+      "timeLabel": "9 am – 7 pm, Sunday to 5 pm",
+      "location": "Carrie Blake Park, Sequim",
+      "summary": "The valley’s big lavender weekend: a street fair, music and workshops in Sequim, with the farms in bloom.",
+      "image": "/images/home-lavender-hero.jpg",
+      "price": null,
+      "registration": "none",
+      "href": "/events/lavender-festival",
+      "ticketUrl": null
+    },
+    {
       "slug": "lavender-festival-2026",
       "title": "Lavender Festival",
       "kind": "festival",

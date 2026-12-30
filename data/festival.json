@@ -1,0 +1,35 @@
+{
+  "_comment": "The Lavender Festival page (/events/lavender-festival). `valley` is the Sequim Lavender Festival put on by the growers association. `farm` is our own weekend: fill in `dates`, `hours` and `highlights` when they are set, and the page shows them instead of the 'not set yet' note. `lookBack` is last year. When the valley dates change, also update events.dates in config/site-config.json, the event in data/events.json and the file in public/calendar.",
+  "valley": {
+    "edition": "31st annual",
+    "start": "2027-07-16",
+    "end": "2027-07-18",
+    "dates": "July 16–18, 2027",
+    "hours": "Friday and Saturday 9 am–7 pm, Sunday 9 am–5 pm",
+    "place": "Carrie Blake Park, 202 N Blake Ave, Sequim",
+    "url": "https://lavenderfestival.com/festival-2027",
+    "calendarFile": "/calendar/sequim-lavender-festival-2027.ics"
+  },
+  "farm": {
+    "dates": null,
+    "hours": null,
+    "highlights": []
+  },
+  "lookBack": {
+    "year": "2026",
+    "items": [
+      {
+        "title": "Artisan market and food trucks",
+        "text": "Vendors on the farm from 10 to 5 each day."
+      },
+      {
+        "title": "Kite flying",
+        "text": "Every afternoon from 1 to 3, with free kites for the first fifty."
+      },
+      {
+        "title": "Live music in the fields",
+        "text": "Nightingale on Friday, Bread & Gravy on Saturday and Salty All Day on Sunday."
+      }
+    ]
+  }
+}

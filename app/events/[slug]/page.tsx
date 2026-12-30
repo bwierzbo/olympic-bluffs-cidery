@@ -29,7 +29,12 @@ async function findTicketedEvent(slug: string): Promise<PublicEventDTO | null> {
 export async function generateMetadata({ params }: EventPageProps): Promise<Metadata> {
   const { slug } = await params;
   const config = getSiteConfig();
-  if (config.events.active && config.events.slug === slug) return { title: `${config.events.name} · Olympic Bluffs` };
+  if (config.events.active && config.events.slug === slug) {
+    return {
+      title: `Lavender Festival, ${config.events.dates} · Olympic Bluffs`,
+      description: `The Sequim Lavender Festival is ${config.events.dates}. Dates, where to go, and festival weekend at Olympic Bluffs Cidery & Lavender Farm.`,
+    };
+  }
   const headline = getEvent(slug);
   if (isFeatured(headline)) {
     return {
@@ -50,8 +55,8 @@ export async function generateMetadata({ params }: EventPageProps): Promise<Meta
 
 /**
  * /events/[slug] serves two kinds of page:
- *  - the Lavender Festival's annual page (site-config `events`; schedule and
- *    FAQ in components/LavenderFestival*.tsx), and
+ *  - the Lavender Festival's annual page (site-config `events`; content in
+ *    data/festival.json and components/LavenderFestival.tsx), and
  *  - headline events from data/events.json with a `feature` block, and
  *  - ticketed events created in the admin, with registration.
  */

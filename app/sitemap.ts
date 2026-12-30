@@ -25,6 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     page('/visit', 0.9),
     page('/farm', 0.7, 'monthly'),
     page('/events', 0.8, 'daily'),
+    page('/lavender/bloom', 0.7),
     page('/stay', 0.7, 'monthly'),
     page('/makers', 0.6),
     page('/about', 0.5, 'monthly'),

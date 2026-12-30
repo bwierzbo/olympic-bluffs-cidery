@@ -1,150 +1,179 @@
-import Image from 'next/image';
+import Link from 'next/link';
+import PhotoHero from '@/components/site/PhotoHero';
+import NewsletterForm from '@/components/site/NewsletterForm';
+import { Eyebrow, Section, SectionTitle } from '@/components/site/Section';
+import { FARM_TIME_ZONE } from '@/lib/hours';
+import festivalData from '@/data/festival.json';
 
-const schedule = {
-  friday: {
-    day: 'FRIDAY',
-    date: 'JULY 17',
-    events: [
-      '10 - 5 pm Artisan Vendor Market & Food Trucks',
-      '1-3 pm Kite Flying\n(First 50 kites are free!)',
-      'Live Music by\nNightingale 1-3',
-    ],
-  },
-  saturday: {
-    day: 'SATURDAY',
-    date: 'JULY 18',
-    events: [
-      '10 - 5 pm Artisan Vendor Market & Food Trucks',
-      '1-3 pm Kite Flying\n(First 50 kites are free!)',
-      'Live Music by\nBread & Gravy 2-4',
-    ],
-  },
-  sunday: {
-    day: 'SUNDAY',
-    date: 'JULY 19',
-    events: [
-      '10 - 5 pm Artisan Vendor Market & Food Trucks',
-      '1-3 pm Kite Flying\n(First 50 kites are free!)',
-      'Live Music by\nSalty All Day 1-3',
-    ],
-  },
-};
+interface Highlight {
+  title: string;
+  text: string;
+}
 
-const faqs = [
+const { valley, lookBack } = festivalData;
+const farm = festivalData.farm as { dates: string | null; hours: string | null; highlights: Highlight[] };
+
+const FAQS = [
+  { question: 'Does it cost anything to enter the farm?', answer: 'The farm is free to enter.' },
+  { question: 'Is there parking?', answer: 'Yes. We park cars in one of our grassy fields, close to everything.' },
   {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    ),
-    question: 'DOES IT COST TO ENTER THE FARM?',
-    answer: 'The farm is free to enter!',
+    question: 'Are dogs allowed?',
+    answer: 'Leashed dogs are welcome on the farm. Please clean up after them and give other guests some space.',
   },
-  {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.07-.504 1.003-1.121A48.627 48.627 0 0018 9.75h-1.5a.75.75 0 01-.706-.498L14.19 5.632A1.5 1.5 0 0012.791 4.5H9.375a1.5 1.5 0 00-1.4.964L6.37 9.252a.75.75 0 01-.706.498H4.5A2.25 2.25 0 002.25 12v5.25" />
-      </svg>
-    ),
-    question: 'IS THERE ON-SITE PARKING?',
-    answer: 'Yes! We have a designated parking area in one of our grassy fields close to all of the fun.',
-  },
-  {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M6.633 10.25c.806 0 1.533-.446 2.031-1.08a9.041 9.041 0 012.861-2.4c.723-.384 1.35-.956 1.653-1.715a4.498 4.498 0 00.322-1.672V3a.75.75 0 01.75-.75 2.25 2.25 0 012.25 2.25c0 1.152-.26 2.243-.723 3.218-.266.558.107 1.282.725 1.282m0 0h3.126c1.026 0 1.945.694 2.054 1.715.045.422.068.85.068 1.285a11.95 11.95 0 01-2.649 7.521c-.388.482-.987.729-1.605.729H13.48c-.483 0-.964-.078-1.423-.23l-3.114-1.04a4.501 4.501 0 00-1.423-.23H5.904m7.594-4.797h-.01" />
-      </svg>
-    ),
-    question: 'ARE DOGS ALLOWED ON THE FARM?',
-    answer: 'Leashed dogs are welcome on the farm! Please be respectful of others space and clean up after your pet.',
-  },
-  {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-      </svg>
-    ),
-    question: 'WHERE IS THE FARM LOCATED?',
-    answer: '1025 Finn Hall Road, Port Angeles off of Old Olympic Highway.',
-  },
+  { question: 'Where is the farm?', answer: '1025 Finn Hall Road, Port Angeles, off Old Olympic Highway.' },
 ];
 
+/** Google Calendar wants an exclusive end date for all-day events. */
+function googleCalendarUrl(): string {
+  const end = new Date(`${valley.end}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 1);
+  const compact = (iso: string) => iso.replace(/-/g, '');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: 'Sequim Lavender Festival',
+    dates: `${compact(valley.start)}/${compact(end.toISOString().slice(0, 10))}`,
+    location: `${valley.place}, WA`,
+    details: 'https://www.olympicbluffs.com/events/lavender-festival',
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
+function Highlights({ items }: { items: Highlight[] }) {
+  return (
+    <ul className="mt-8 grid gap-8 border-t border-line pt-8 md:grid-cols-3">
+      {items.map((item) => (
+        <li key={item.title}>
+          <h3 className="font-serif text-xl leading-tight">{item.title}</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{item.text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The annual festival page. Everything that changes each year is in data/festival.json. */
 export default function LavenderFestival() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: FARM_TIME_ZONE }).format(new Date());
+  const over = today > valley.end;
+
   return (
     <>
-      {/* Festival Header Banner */}
-      <section className="bg-lavender-500 py-8 md:py-10">
-        <div className="mx-auto max-w-7xl px-4 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white tracking-[0.15em] mb-2">
-            LAVENDER FESTIVAL WEEKEND
-          </h2>
-          <p className="text-xl md:text-2xl font-bold text-white tracking-[0.15em]">
-            JULY 17-20, 2026
-          </p>
-        </div>
-      </section>
+      <PhotoHero
+        size="tall"
+        image="/images/farm/lavender-banner.jpg"
+        alt="Rows of lavender on the farm with the Olympic Mountains behind"
+        kicker="Lavender Festival"
+        title={over ? 'Thank you for a wonderful festival' : valley.dates}
+        text={
+          over
+            ? 'The next dates will be here as soon as they are set.'
+            : 'The biggest lavender weekend of the year, in Sequim and out here on the bluffs.'
+        }
+      />
 
-      {/* Schedule Section with Background Image */}
-      <section className="relative">
-        <div className="relative min-h-[500px] md:min-h-[550px]">
-          <Image
-            src="/images/farm/lavender-banner.jpg"
-            alt="Lavender fields at Olympic Bluffs"
-            fill
-            className="object-cover"
-          />
-          <div className="absolute inset-0 bg-black/10" />
-
-          {/* Schedule Cards */}
-          <div className="relative z-10 flex items-center justify-center min-h-[500px] md:min-h-[550px] px-4 py-12">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 max-w-4xl w-full">
-              {Object.values(schedule).map((day) => (
-                <div
-                  key={day.day}
-                  className="bg-white/85 backdrop-blur-sm px-6 py-8 text-center"
-                >
-                  <h3 className="text-lg font-bold text-lavender-600 tracking-[0.15em] mb-1">
-                    {day.day}
-                  </h3>
-                  <p className="text-sm font-semibold text-lavender-500 tracking-[0.1em] mb-6">
-                    {day.date}
-                  </p>
-                  <div className="space-y-5">
-                    {day.events.map((event, i) => (
-                      <p
-                        key={i}
-                        className="text-sm text-gray-700 leading-relaxed whitespace-pre-line"
-                      >
-                        {event}
-                      </p>
-                    ))}
+      {!over && (
+        <Section>
+          <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+            <div>
+              <Eyebrow>In Sequim</Eyebrow>
+              <SectionTitle size="sm">The {valley.edition} Sequim Lavender Festival</SectionTitle>
+              <p className="mt-4 max-w-[56ch] leading-relaxed text-ink-2">
+                The street fair, music and workshops are at the park in Sequim, put on by the Sequim Lavender Growers
+                Association. We are one of its member farms.
+              </p>
+              <dl className="mt-6 border-t border-line text-[15px]">
+                {[
+                  ['When', valley.dates],
+                  ['Hours', valley.hours],
+                  ['Where', valley.place],
+                ].map(([term, value]) => (
+                  <div key={term} className="flex gap-6 border-b border-line py-2.5">
+                    <dt className="w-16 shrink-0 text-ink-2">{term}</dt>
+                    <dd>{value}</dd>
                   </div>
-                </div>
-              ))}
+                ))}
+              </dl>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <a href={googleCalendarUrl()} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                  Add to Google Calendar
+                </a>
+                <a href={valley.calendarFile} className="btn btn-secondary">
+                  Apple or Outlook
+                </a>
+              </div>
+              <a
+                href={valley.url}
+                target="_blank"
+                rel="noopener"
+                className="mt-5 inline-block font-semibold underline underline-offset-4"
+              >
+                More at lavenderfestival.com
+              </a>
+            </div>
+
+            <div>
+              <Eyebrow>On our farm</Eyebrow>
+              <SectionTitle size="sm">Festival weekend at Olympic Bluffs</SectionTitle>
+              {farm.dates ? (
+                <p className="mt-4 max-w-[56ch] font-serif text-xl leading-relaxed">
+                  {farm.dates}
+                  {farm.hours ? ` · ${farm.hours}` : ''}
+                </p>
+              ) : (
+                <p className="mt-4 max-w-[56ch] leading-relaxed text-ink-2">
+                  Our own schedule for the weekend isn&rsquo;t set yet. Leave your email below and we&rsquo;ll send it
+                  when it is.
+                </p>
+              )}
+              <p className="mt-4 max-w-[56ch] leading-relaxed text-ink-2">
+                We&rsquo;re a short drive west of the park, on the bluffs in Port Angeles, with 3,800 lavender plants, the
+                boutique and the cidery in one place.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link href="/lavender/bloom" className="btn btn-secondary">
+                  When the lavender blooms
+                </Link>
+                <Link href="/stay" className="btn btn-secondary">
+                  Stay on the farm
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+          {farm.highlights.length > 0 && <Highlights items={farm.highlights} />}
+        </Section>
+      )}
 
-      {/* FAQ Section */}
-      <section className="py-14 bg-lavender-100">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-center">
-            {faqs.map((faq, i) => (
-              <div key={i} className="flex flex-col items-center">
-                <div className="text-lavender-600 mb-4">{faq.icon}</div>
-                <h4 className="text-sm font-bold text-lavender-800 tracking-[0.1em] mb-3 leading-snug">
-                  {faq.question}
-                </h4>
-                <p className="text-sm text-gray-600 leading-relaxed">
-                  {faq.answer}
-                </p>
-              </div>
-            ))}
+      <Section tone="dark" tight>
+        <div className="grid items-center gap-8 md:grid-cols-2">
+          <div>
+            <h2 className="font-serif text-[clamp(24px,3vw,32px)] leading-[1.1]">Get the festival schedule by email</h2>
+            <p className="mt-2 max-w-[48ch] leading-relaxed text-white/80">
+              You&rsquo;ll join our farm newsletter, a few notes a year. Unsubscribe any time.
+            </p>
+          </div>
+          <div className="max-w-md">
+            <NewsletterForm source="festival" />
           </div>
         </div>
-      </section>
+      </Section>
+
+      <Section tone="lavender">
+        <Eyebrow className="text-lav">Last time</Eyebrow>
+        <SectionTitle size="sm">What {lookBack.year} looked like on the farm</SectionTitle>
+        <Highlights items={lookBack.items} />
+      </Section>
+
+      <Section>
+        <Eyebrow>Good to know</Eyebrow>
+        <dl className="mt-4 grid gap-x-12 border-t border-line md:grid-cols-2">
+          {FAQS.map((faq) => (
+            <div key={faq.question} className="border-b border-line py-5">
+              <dt className="font-serif text-[19px] leading-snug">{faq.question}</dt>
+              <dd className="mt-1.5 leading-relaxed text-ink-2">{faq.answer}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
     </>
   );
 }

@@ -47,6 +47,7 @@ export default function SiteFooter({ showJournal }: { showJournal: boolean }) {
           <div className={head}>Visit</div>
           <Link href="/visit" className={link}>Hours &amp; directions</Link>
           <Link href="/farm" className={link}>The farm</Link>
+          <Link href="/lavender/bloom" className={link}>When the lavender blooms</Link>
           <Link href="/events" className={link}>Events &amp; classes</Link>
           <Link href="/events/lavender-festival" className={link}>Lavender Festival</Link>
           <Link href="/stay" className={link}>Stay at Salt &amp; Cedar</Link>

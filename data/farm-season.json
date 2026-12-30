@@ -1,0 +1,96 @@
+{
+  "_comment": "Drives the bloom guide (/lavender/bloom) and the 'On the farm now' note on the home page. `from`/`to` are month-day, Pacific time, and repeat every year. `notes` change by themselves through the year. To post your own dated note, set `ownNote` to { \"date\": \"2027-06-20\", \"title\": \"...\", \"text\": \"...\" }; it replaces the automatic one for 21 days, then the automatic one returns. `bloomStages` are typical windows for the Sequim valley (Sequim Lavender Growers Association); move them if our fields run differently.",
+  "ownNote": null,
+  "notes": [
+    {
+      "from": "01-01",
+      "to": "03-31",
+      "title": "The fields are resting until summer",
+      "text": "The lavender blooms again from mid-June. Bottles and lavender are in the online shops all winter."
+    },
+    {
+      "from": "04-01",
+      "to": "04-30",
+      "title": "The farm is waking up",
+      "text": "The lavender is greening and the tasting room opens for the season this month. Color comes to the fields from mid-June."
+    },
+    {
+      "from": "05-01",
+      "to": "05-31",
+      "title": "Orchard blossom time",
+      "text": "May is when the cider apples flower and the bees are out. The lavender follows from mid-June."
+    },
+    {
+      "from": "06-01",
+      "to": "06-14",
+      "title": "Almost lavender season",
+      "text": "The first color usually reaches the fields around the middle of June."
+    },
+    {
+      "from": "06-15",
+      "to": "07-05",
+      "title": "The lavender is starting",
+      "text": "Early varieties usually open first, and the fields are quieter now than in mid-July."
+    },
+    {
+      "from": "07-06",
+      "to": "07-19",
+      "title": "Peak bloom season",
+      "text": "Mid-July is usually when the most lavender is in color. It is also the busiest stretch of the summer."
+    },
+    {
+      "from": "07-20",
+      "to": "08-09",
+      "title": "Late bloom and harvest",
+      "text": "There is usually still plenty of color, with cutting and distilling under way and fewer people about."
+    },
+    {
+      "from": "08-10",
+      "to": "08-31",
+      "title": "Harvest and distilling",
+      "text": "The last of the bloom. Many rows are cut by now, on their way to becoming oil, bundles and buds."
+    },
+    {
+      "from": "09-01",
+      "to": "10-31",
+      "title": "Apple season",
+      "text": "The lavender is in and the work moves to the orchard: picking, pressing and the first of the new cider."
+    },
+    {
+      "from": "11-01",
+      "to": "12-31",
+      "title": "The fields are resting until summer",
+      "text": "The lavender blooms again from mid-June. Bottles and lavender are in the online shops all winter."
+    }
+  ],
+  "bloomStages": [
+    {
+      "from": "06-15",
+      "to": "07-05",
+      "name": "First color",
+      "see": "The early varieties open and the rows start turning purple.",
+      "goodFor": "A quiet visit and first photos"
+    },
+    {
+      "from": "07-06",
+      "to": "07-19",
+      "name": "Peak bloom",
+      "see": "Most of the lavender is in color, and the bees are hard at work.",
+      "goodFor": "The fullest fields, and festival weekend"
+    },
+    {
+      "from": "07-20",
+      "to": "08-09",
+      "name": "Late bloom",
+      "see": "Later varieties are still in flower while cutting begins.",
+      "goodFor": "Color with fewer people"
+    },
+    {
+      "from": "08-10",
+      "to": "08-31",
+      "name": "Harvest",
+      "see": "More rows are cut than standing. The flowers are drying or on their way to the still.",
+      "goodFor": "Seeing how lavender becomes oil and bundles"
+    }
+  ]
+}

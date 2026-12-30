@@ -29,7 +29,11 @@ function Intro() {
       </p>
       <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-ink-2">
         We are a member farm of the Sequim Lavender Growers Association, the nonprofit behind the Sequim Lavender
-        Festival every July. See the festival, the bloom season and all the valley&rsquo;s farms at{' '}
+        Festival every July. See{' '}
+        <Link href="/lavender/bloom" className="font-semibold text-ink underline underline-offset-4">
+          when our lavender blooms
+        </Link>
+        , or find the festival and all the valley&rsquo;s farms at{' '}
         <a
           href="https://lavenderfestival.com"
           target="_blank"

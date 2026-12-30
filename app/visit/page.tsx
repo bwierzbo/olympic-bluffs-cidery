@@ -234,6 +234,9 @@ export default async function VisitPage() {
               </li>
             ))}
           </ol>
+          <Link href="/lavender/bloom" className="mt-5 inline-block font-semibold underline underline-offset-4">
+            When the lavender blooms, week by week
+          </Link>
         </div>
       </Section>
 

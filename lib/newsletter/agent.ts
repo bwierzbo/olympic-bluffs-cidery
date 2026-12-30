@@ -142,7 +142,7 @@ const tools = {
       owners: 'Scott and Ginger, both US Air Force veterans',
       history: 'First visited the Olympic Peninsula during the 2015 lavender festival; moved here full time in 2020.',
       farm: '21 acres on the high bluffs east of Port Angeles, with views of the Strait of Juan de Fuca and the Olympic Mountains.',
-      planted: '480 semi-dwarf cider apple trees, about 3,400 lavender plants, an apiary of Italian honeybees, and an acre of ancient grains (wheat and rye) grown with the WSU Breadlab.',
+      planted: '480 semi-dwarf cider apple trees, about 3,800 lavender plants, an apiary of Italian honeybees, and an acre of ancient grains (wheat and rye) grown with the WSU Breadlab.',
       lavenderBloom: 'Lavender blooms mid-June through August; the Lavender Festival is in July.',
       stay: `Salt & Cedar Bed and Breakfast opened November 2024 next to the farm (${SITE_URL}/stay).`,
       cidery: 'Ciders are pressed, fermented and bottled on site; the tasting room is in the cidery building.',

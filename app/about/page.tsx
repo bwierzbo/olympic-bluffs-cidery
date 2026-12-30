@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const NUMBERS = [
   { value: '21', label: 'acres on the bluffs' },
   { value: '480', label: 'semi-dwarf cider apple trees' },
-  { value: '3,400', label: 'lavender plants' },
+  { value: '3,800', label: 'lavender plants' },
   { value: '1', label: 'acre of ancient grains with the WSU Breadlab' },
   { value: 'Italian', label: 'honeybees in the apiary' },
   { value: 'Nov 2024', label: 'Salt & Cedar Bed and Breakfast opened' },
@@ -47,7 +47,7 @@ export default function About() {
             <p>
               With the goal of creating great cider and the desire to bring our community together, we decided to
               start a hard cidery and lavender farm. We have planted an orchard of 480 semi-dwarf cider apple trees,
-              3,400 lavender plants, an apiary and an acre of ancient grains, wheat and rye. In November 2024 we
+              3,800 lavender plants, an apiary and an acre of ancient grains, wheat and rye. In November 2024 we
               added Salt and Cedar Bed and Breakfast.
             </p>
             <p>We’re excited about being a part of the community and sharing this beautiful destination with you.</p>
