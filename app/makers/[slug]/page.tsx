@@ -115,6 +115,29 @@ export default async function MakerPage({ params }: MakerPageProps) {
             </p>
           )}
 
+          {(maker.phone || maker.email || maker.address) && (
+            <address className="mt-4 space-y-1 text-[14px] not-italic text-ink-2">
+              {maker.address && <p>{maker.address}</p>}
+              {maker.phone && (
+                <p>
+                  <a
+                    href={`tel:${maker.phone.replace(/\D/g, '')}`}
+                    className="underline underline-offset-4 hover:text-ink"
+                  >
+                    {maker.phone}
+                  </a>
+                </p>
+              )}
+              {maker.email && (
+                <p>
+                  <a href={`mailto:${maker.email}`} className="underline underline-offset-4 hover:text-ink">
+                    {maker.email}
+                  </a>
+                </p>
+              )}
+            </address>
+          )}
+
           {maker.productIds.length > 0 && (
             <p className="mt-6 text-[14px] text-ink-2">
               <Link href="/lavender" className="underline underline-offset-4 hover:text-ink">

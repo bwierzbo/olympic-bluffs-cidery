@@ -38,6 +38,7 @@ const nextConfig: NextConfig = {
       { source: '/shop/lavender', destination: '/lavender', permanent: true },
       { source: '/contact', destination: '/visit', permanent: true },
       { source: '/salt-cedar-bnb', destination: '/stay', permanent: true },
+      { source: '/makers/the-goat-and-the-radish', destination: '/makers', permanent: true },
       { source: '/products', destination: '/lavender', permanent: true },
     ];
   },

@@ -47,15 +47,18 @@
       "portraitPosition": "45% 70%"
     },
     {
-      "slug": "the-goat-and-the-radish",
-      "name": "The Goat & The Radish",
-      "craft": "Café & catering",
-      "craftDetail": "Farm-to-table catering for weddings at Salt & Cedar",
-      "hometown": "Carlsborg, WA",
-      "bio": "A family-run café and co-op market on Highway 101 between Sequim and Port Angeles, known for crepes, seasonal specials and charcuterie boxes to go. They cater weddings and events at Salt & Cedar Bed and Breakfast.",
-      "portrait": "/images/makers/goat-and-radish.jpg",
+      "slug": "base-camp",
+      "name": "Base Camp Bistro & Cider House",
+      "craft": "Bistro & catering",
+      "craftDetail": "Seasonal plates and Peninsula cider in downtown Port Angeles",
+      "hometown": "Port Angeles, WA",
+      "bio": "A downtown Port Angeles bistro serving fresh, locally sourced food with Peninsula cider, beer and wine. They open on select dates for small plates and dinner from 4 pm, and host ticketed Supper Series dinners, cider tastings, workshops and trivia nights. They also take holiday parties, private dinners, full restaurant buyouts and off-site catering. Dates vary over the winter, so check their calendar before you go.",
+      "portrait": "/images/makers/base-camp.jpg",
       "gallery": [],
-      "website": "https://goatandradish.com",
+      "website": "https://basecamppa.com",
+      "phone": "(360) 504-6745",
+      "email": "info@basecamppa.com",
+      "address": "117 1/2 W First Street, Port Angeles, WA",
       "instagram": null,
       "where": [
         "collaborator"
@@ -64,8 +67,8 @@
       "productIds": [],
       "featured": false,
       "placeholder": false,
-      "portraitAlt": "A Goat & The Radish charcuterie board with their catering menu",
-      "portraitPosition": "45% 60%"
+      "portraitAlt": "A charcuterie board with grapes, cheese and cured meats on a wooden table",
+      "portraitPosition": "45% 50%"
     },
     {
       "slug": "jean-lenke-music",

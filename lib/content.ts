@@ -23,6 +23,10 @@ export interface Maker {
   gallery: string[];
   website: string | null;
   instagram: string | null;
+  /** Public business contact details, shown on the maker's page. */
+  phone?: string;
+  email?: string;
+  address?: string;
   where: MakerWhere[];
   festivalDays: string[];
   productIds: string[];
