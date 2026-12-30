@@ -7,7 +7,7 @@ import PackCard from '@/components/site/PackCard';
 import NewsletterForm from '@/components/site/NewsletterForm';
 import { getCiderCatalog, type Cider, type ShipState } from '@/lib/ciders';
 import { getSiteConfig } from '@/lib/site-config';
-import { getWeekSummary } from '@/lib/hours';
+import { formatSeasonDate, getHoursConfig, getTodayHours } from '@/lib/hours';
 import VinoShipperLoader from '@/components/site/VinoShipperLoader';
 import ShippingHoldNotice from '@/components/site/ShippingHoldNotice';
 import { ShipStateProvider, ShipStateSelect, ShipStateItem, ShipStateEmpty } from '@/components/site/ShipState';
@@ -65,7 +65,8 @@ export default async function CiderPage() {
     console.error('VinoShipper feed unavailable:', error);
     feedError = true;
   }
-  const weekSummary = getWeekSummary();
+  const { inSeason, weekSummary } = getTodayHours();
+  const seasonOpens = formatSeasonDate(getHoursConfig().seasonStart);
   // The ship-to filter only makes sense while cider sells online.
   const showStateFilter = showCidery && !feedError && shipStates.length > 0;
   const packExclusions = packs.map((p) => p.notAvailableIn);
@@ -179,6 +180,7 @@ export default async function CiderPage() {
           <div className="border-t border-white/20 pt-8 md:border-l md:border-t-0 md:pl-10 md:pt-0">
             <p className="eyebrow text-white/70">Tasting room</p>
             <p className="mt-2 font-serif text-2xl">{weekSummary}</p>
+            {!inSeason && seasonOpens && <p className="mt-1 text-[15px] text-white/80">Season opens {seasonOpens}</p>}
             <p className="mt-2 max-w-[40ch] text-[15px] leading-relaxed text-white/80">
               Taste through the current releases by the flight or the glass, then take bottles home from the farm.
             </p>

@@ -25,8 +25,8 @@ const MORNING = [
   },
   {
     n: 'The glass',
-    title: 'Tasting room, Friday to Sunday',
-    text: 'The cidery building opens Friday through Sunday afternoons. Walk over for a flight and a bottle to bring back.',
+    title: 'Tasting room, Saturday and Sunday',
+    text: 'The cidery building opens Saturday and Sunday afternoons in season. Walk over for a flight and a bottle to bring back.',
   },
 ];
 

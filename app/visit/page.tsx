@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Eyebrow, Section, SectionTitle } from '@/components/site/Section';
 import { getSiteConfig } from '@/lib/site-config';
-import { getHoursConfig, getTodayHours, getWeekSummary, getWeeklyHours } from '@/lib/hours';
+import { formatSeasonDate, getHoursConfig, getTodayHours, getWeekSummary, getWeeklyHours } from '@/lib/hours';
 import { eventLink, formatEventDateRange } from '@/lib/content';
 import { getAllUpcomingEvents } from '@/lib/events/listing';
 
@@ -36,23 +36,13 @@ const FAQS: Array<{ question: string; answer: string }> = [
   {
     question: 'Is the farm open all year?',
     answer:
-      'The farm, gift shop, and cidery are open from late April through October. Over the winter we host private tastings and sell cider and lavender by appointment, and we reopen in the spring.',
+      'The farm, gift shop, and cidery are open from early April through October. Over the winter we host private tastings and sell cider and lavender by appointment, and we reopen in the spring.',
   },
   {
     question: 'Do you ship cider to my state?',
     answer: 'Cider ships through VinoShipper to select states; the list is on the cider page.',
   },
 ];
-
-/** "2026-04-24" -> "April 24" (parsed as a plain date, so no time zone drift). */
-function formatSeasonDate(iso: string | undefined, month: 'long' | 'short' = 'long'): string | null {
-  if (!iso) return null;
-  const [y, m, d] = iso.split('-').map(Number);
-  if (!y || !m || !d) return null;
-  return new Intl.DateTimeFormat('en-US', { month, day: 'numeric', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(y, m - 1, d))
-  );
-}
 
 /** "Friday–Sunday, 12–5 pm" -> "Friday to Sunday" for the headline. */
 function openDaysPhrase(summary: string): string {

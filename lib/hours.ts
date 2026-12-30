@@ -92,7 +92,20 @@ export function getWeeklyHours(): Array<{ key: DayKey; day: string; label: strin
   });
 }
 
-/** "Friday–Sunday, 12–5 pm" when consecutive days share hours; otherwise a list. */
+/** "2027-04-03" -> "April 3, 2027", or "Apr 3" for short (parsed as a plain date, so no time zone drift). */
+export function formatSeasonDate(iso: string | undefined, style: 'long' | 'short' = 'long'): string | null {
+  if (!iso) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Intl.DateTimeFormat('en-US', {
+    month: style,
+    day: 'numeric',
+    year: style === 'long' ? 'numeric' : undefined,
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** "Friday–Sunday, 12–5 pm" ("Saturday and Sunday, 12–5 pm" for two days) when consecutive days share hours; otherwise a list. */
 export function getWeekSummary(): string {
   const { weekly } = getHoursConfig();
   const order: DayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -104,7 +117,8 @@ export function getWeekSummary(): string {
     (d, i) => i === 0 || order.indexOf(d) === order.indexOf(openDays[i - 1]) + 1
   );
   if (sameHours && consecutive && openDays.length > 1) {
-    return `${DAY_NAMES[openDays[0]]}–${DAY_NAMES[openDays[openDays.length - 1]]}, ${formatRange(first)}`;
+    const joiner = openDays.length === 2 ? ' and ' : '–';
+    return `${DAY_NAMES[openDays[0]]}${joiner}${DAY_NAMES[openDays[openDays.length - 1]]}, ${formatRange(first)}`;
   }
   return openDays.map((d) => `${DAY_NAMES[d].slice(0, 3)} ${formatRange(weekly[d]!)}`).join(' · ');
 }
