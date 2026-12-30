@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getBannerMessage, getHoursConfig, getTodayHours } from '@/lib/hours';
+import { getBannerMessage, getOffSeasonNotice, getTodayHours } from '@/lib/hours';
 import { getNextEventAll } from '@/lib/events/listing';
 import { getSiteConfig } from '@/lib/site-config';
 
@@ -35,7 +35,7 @@ export default async function StatusStrip() {
   const next = await getNextEventAll();
   const custom = getBannerMessage(today);
   const { phone } = getSiteConfig().contact;
-  const { offSeasonNotice } = getHoursConfig();
+  const offSeasonNotice = getOffSeasonNotice();
 
   return (
     <div className="bg-ink text-white">

@@ -184,6 +184,17 @@ export function getTodayHours(now: Date = new Date()): TodayHours {
 }
 
 /**
+ * The homepage off-season line, shown only before seasonStart: it announces
+ * that opening, so it must not come back once that season has ended.
+ */
+export function getOffSeasonNotice(now: Date = new Date()): string | null {
+  const { offSeasonNotice, seasonStart } = getHoursConfig();
+  if (!offSeasonNotice) return null;
+  if (seasonStart && farmNow(now).isoDate >= seasonStart) return null;
+  return offSeasonNotice;
+}
+
+/**
  * The owners' banner line: `message` during the season, `offSeasonMessage`
  * (if set) once the season is over, so the end-of-season text swaps itself
  * the day after seasonEnd. Null when the banner is hidden.

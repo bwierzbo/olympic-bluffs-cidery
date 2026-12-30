@@ -51,13 +51,14 @@
     "events.active": "Set to true to display the event, false to hide",
     "events.insertAfter": "Navigation item after which to insert event tab (e.g., 'HOME', 'SHOP')",
     "navigation.showEventsTab": "Master toggle for showing/hiding event navigation tab",
-    "hours": "Weekly open/close in 24h Pacific time; remove a day to mark it closed. seasonStart / seasonEnd are ISO dates (e.g. \"2026-10-31\"). Add seasonEnd and the header, status strip and Visit page switch to offSeasonLabel (default 'Closed for the season') the day after, with a call-to-book line using contact.phone. offSeasonNotice, if set, replaces that whole line on the home page strip only; a phone number in it becomes a tap-to-call link.",
+    "hours": "Weekly open/close in 24h Pacific time; remove a day to mark it closed. seasonStart / seasonEnd are ISO dates (e.g. \"2026-10-31\"). Add seasonEnd and the header, status strip and Visit page switch to offSeasonLabel (default 'Closed for the season') the day after, with a call-to-book line using contact.phone. offSeasonNotice, if set, replaces that whole line on the home page strip only, until seasonStart (it announces that opening, so it does not come back after seasonEnd); a phone number in it becomes a tap-to-call link.",
     "contact": "Address, phone, email and social links used by the header, footer and Visit page.",
     "shippingHold": "Pause on shipping. Cider and lavender orders placed orderedFrom through orderedThrough (ISO dates, Pacific) show a notice that they ship on shipsOn. Shown in the shops, cart, checkout and order confirmation only during that window. Remove the block when done.",
     "lavenderFreeShipping": "Free shipping promotion for the lavender shop only (cider ships through VinoShipper). From 'from' through the end of 'through' (ISO dates, Pacific) shipping costs $0 at checkout and the banners show: the bar above the header, the band on the home page and lavender shop, and the notes in the cart, checkout and product pages. It all switches off by itself the day after 'through'. Remove the block to end it early."
   },
   "hours": {
     "seasonStart": "2027-04-03",
+    "seasonEnd": "2027-10-31",
     "weekly": {
       "sat": [
         "12:00",
