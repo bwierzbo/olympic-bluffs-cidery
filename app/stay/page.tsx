@@ -85,7 +85,7 @@ export default function Stay() {
           </div>
           <div className="space-y-5 leading-relaxed text-ink-2 lg:pt-8">
             <p>
-              In collaboration with Goat & Radish Catering and Jean Lenke Music, as well as a network of skilled
+              In collaboration with Base Camp Bistro & Cider House and Jean Lenke Music, as well as a network of skilled
               local wedding service providers, we are dedicated to making your special occasion unforgettable.
             </p>
             <p>
